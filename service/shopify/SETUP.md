@@ -27,6 +27,7 @@
 ## 3. Set Environment Variables
 
 **Local (.env):**
+
 ```
 SHOPIFY_CLIENT_ID=your_client_id_here
 SHOPIFY_CLIENT_SECRET=your_client_secret_here
@@ -82,12 +83,12 @@ Done! Strobee can now fetch orders, products, customers.
 
 ## Scopes Requested
 
-| Scope | What it gives |
-|---|---|
-| `read_orders` | Order history, revenue, refunds, COD/prepaid split |
-| `read_products` | Product catalog, inventory, pricing |
-| `read_customers` | Customer count, repeat rate, LTV |
-| `read_analytics` | Store analytics (traffic, conversion) |
+| Scope            | What it gives                                      |
+| ---------------- | -------------------------------------------------- |
+| `read_orders`    | Order history, revenue, refunds, COD/prepaid split |
+| `read_products`  | Product catalog, inventory, pricing                |
+| `read_customers` | Customer count, repeat rate, LTV                   |
+| `read_analytics` | Store analytics (traffic, conversion)              |
 
 ## Notes
 
