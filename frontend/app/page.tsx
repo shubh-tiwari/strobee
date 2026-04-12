@@ -18,7 +18,10 @@ export default function LandingPage() {
       <nav className="flex items-center justify-between px-6 md:px-12 py-4 max-w-6xl mx-auto">
         <div className="flex items-center gap-2.5">
           <StrobeeLogo size="md" />
-          <span className="font-bold text-lg text-slate-900">Strobee</span>
+          <div>
+            <span className="font-bold text-lg text-slate-900">Strobdash</span>
+            <span className="text-[10px] text-slate-400 ml-1.5 hidden sm:inline">powered by Strobee AI</span>
+          </div>
         </div>
         <div className="flex items-center gap-3">
           <Link href="/login" className="text-sm font-semibold text-slate-600 hover:text-slate-900 transition-colors">
@@ -46,7 +49,7 @@ export default function LandingPage() {
         </h1>
 
         <p className="text-lg md:text-xl text-slate-500 mt-6 max-w-2xl mx-auto leading-relaxed">
-          Strobee connects your Shopify, Meta Ads, Google Ads, and Shiprocket — then tells you your
+          Strobdash connects your Shopify, Meta Ads, Google Ads, and Shiprocket — then tells you your
           <strong className="text-slate-700"> true ROAS after RTO losses</strong>.
           Weekly reports. AI chat. Zero dashboards to learn.
         </p>
@@ -64,11 +67,10 @@ export default function LandingPage() {
         <div className="max-w-5xl mx-auto">
           <h2 className="text-center text-2xl md:text-3xl font-bold text-slate-900 mb-12">
             Every tool shows you data in silos. <br className="hidden md:block" />
-            <span className="text-slate-400">Strobee connects the dots.</span>
+            <span className="text-slate-400">We connect the dots.</span>
           </h2>
 
           <div className="grid md:grid-cols-3 gap-6">
-            {/* Card 1 */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center text-lg mb-4">
                 🎯
@@ -80,7 +82,6 @@ export default function LandingPage() {
               </p>
             </div>
 
-            {/* Card 2 */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-lg mb-4">
                 📊
@@ -92,7 +93,6 @@ export default function LandingPage() {
               </p>
             </div>
 
-            {/* Card 3 */}
             <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
               <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-lg mb-4">
                 💬
@@ -123,12 +123,12 @@ export default function LandingPage() {
             <div className="text-center">
               <div className="w-12 h-12 rounded-full bg-slate-900 text-white font-bold text-lg flex items-center justify-center mx-auto mb-4">2</div>
               <h3 className="font-bold text-slate-900 mb-1">Get your first report</h3>
-              <p className="text-sm text-slate-500">Strobee crunches your data instantly. See your true ROAS, real CAC, and RTO losses.</p>
+              <p className="text-sm text-slate-500">See your true ROAS, real CAC, and RTO losses — numbers no other tool shows you.</p>
             </div>
             <div className="text-center">
               <div className="w-12 h-12 rounded-full bg-slate-900 text-white font-bold text-lg flex items-center justify-center mx-auto mb-4">3</div>
               <h3 className="font-bold text-slate-900 mb-1">Ask questions, get answers</h3>
-              <p className="text-sm text-slate-500">Chat with Strobee like a co-founder. Cross-channel insights, no dashboard required.</p>
+              <p className="text-sm text-slate-500">Chat with Strobee AI like a co-founder. Cross-channel insights, no dashboard required.</p>
             </div>
           </div>
         </div>
@@ -267,10 +267,10 @@ export default function LandingPage() {
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
             <StrobeeLogo size="sm" />
-            <span className="text-sm font-semibold text-slate-600">Strobee</span>
+            <span className="text-sm font-semibold text-slate-600">Strobdash</span>
           </div>
           <p className="text-xs text-slate-400">
-            The pulse of your brand. Made for Indian D2C founders.
+            Powered by Strobee AI. Made for Indian D2C founders.
           </p>
         </div>
       </footer>

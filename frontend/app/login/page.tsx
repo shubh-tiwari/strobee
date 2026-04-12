@@ -64,8 +64,8 @@ function LoginForm() {
           <Link href="/" className="inline-block">
             <StrobeeLogo size="lg" className="mx-auto mb-3" />
           </Link>
-          <h1 className="text-2xl font-bold text-slate-900">Strobee</h1>
-          <p className="text-slate-500 text-sm mt-1">The pulse of your brand</p>
+          <h1 className="text-2xl font-bold text-slate-900">Strobdash</h1>
+          <p className="text-slate-500 text-sm mt-1">Powered by Strobee AI</p>
         </div>
 
         <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-6">
