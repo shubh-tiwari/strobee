@@ -98,7 +98,7 @@ JWT_SECRET=<generate: python -c "import secrets; print(secrets.token_urlsafe(32)
 ENCRYPTION_KEY=<generate: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())">
 ANTHROPIC_API_KEY=sk-ant-your-key-here
 RESEND_API_KEY=re_your-key-here
-REPORT_FROM_EMAIL=reports@strobee.in
+REPORT_FROM_EMAIL=reports@strobdash.com
 ```
 
 > **IMPORTANT:** Generate NEW values for JWT_SECRET and ENCRYPTION_KEY for production.
@@ -115,7 +115,7 @@ REPORT_FROM_EMAIL=reports@strobee.in
 ### 3e. Generate a public domain (optional)
 
 1. Click on backend service → **Settings** → **Networking**
-2. Click **Generate Domain** or add custom domain `api.strobee.in`
+2. Click **Generate Domain** or add custom domain `api.strobdash.com`
 
 ---
 
@@ -153,7 +153,7 @@ Replace with your actual Railway backend URL.
 
 ### 5a. Buy domain
 
-Buy `strobee.in` from one of:
+Buy `strobdash.com` from one of:
 - [Cloudflare Registrar](https://www.cloudflare.com/products/registrar/) (cheapest, no markup)
 - [Namecheap](https://www.namecheap.com)
 - [GoDaddy](https://www.godaddy.com)
@@ -166,15 +166,15 @@ Add these DNS records at your domain registrar:
 
 | Type  | Name  | Value                                    | Purpose                    |
 |-------|-------|------------------------------------------|----------------------------|
-| A     | @     | 76.76.21.21                              | strobee.in → Vercel        |
-| CNAME | www   | cname.vercel-dns.com                     | www.strobee.in → Vercel    |
-| CNAME | app   | cname.vercel-dns.com                     | app.strobee.in → Vercel    |
-| CNAME | api   | strobee-production.up.railway.app        | api.strobee.in → Railway   |
+| A     | @     | 76.76.21.21                              | strobdash.com → Vercel        |
+| CNAME | www   | cname.vercel-dns.com                     | www.strobdash.com → Vercel    |
+| CNAME | app   | cname.vercel-dns.com                     | app.strobdash.com → Vercel    |
+| CNAME | api   | strobee-production.up.railway.app        | api.strobdash.com → Railway   |
 
 **Domain strategy:**
-- `strobee.in` / `www.strobee.in` → Landing page (public, no login)
-- `app.strobee.in` → Dashboard, chat, settings (logged-in users)
-- `api.strobee.in` → Backend API
+- `strobdash.com` / `www.strobdash.com` → Landing page (public, no login)
+- `app.strobdash.com` → Dashboard, chat, settings (logged-in users)
+- `api.strobdash.com` → Backend API
 
 All three frontend domains serve the same Next.js app. The routing handles what's public vs protected.
 
@@ -182,26 +182,26 @@ All three frontend domains serve the same Next.js app. The routing handles what'
 
 **Vercel:**
 1. Project Settings → Domains → Add all three:
-   - `strobee.in`
-   - `www.strobee.in`
-   - `app.strobee.in`
+   - `strobdash.com`
+   - `www.strobdash.com`
+   - `app.strobdash.com`
 2. Vercel auto-provisions SSL certificates for each
 
 **Railway:**
-1. Backend service → Settings → Networking → Custom Domain → Add `api.strobee.in`
+1. Backend service → Settings → Networking → Custom Domain → Add `api.strobdash.com`
 2. Railway auto-provisions SSL certificate
 
 ### 5d. Update environment variables
 
 **Vercel** — update:
 ```
-NEXT_PUBLIC_API_URL=https://api.strobee.in
+NEXT_PUBLIC_API_URL=https://api.strobdash.com
 ```
 
 **Railway** — CORS already allows all domains:
-- `https://strobee.in`
-- `https://www.strobee.in`
-- `https://app.strobee.in`
+- `https://strobdash.com`
+- `https://www.strobdash.com`
+- `https://app.strobdash.com`
 - `https://strobee.vercel.app`
 
 ### 5e. Redeploy both
@@ -222,19 +222,19 @@ Railway: Auto-redeploys on variable change
 
 ### 6b. Verify your domain
 
-1. In Resend dashboard → **Domains** → Add Domain → `strobee.in`
+1. In Resend dashboard → **Domains** → Add Domain → `strobdash.com`
 2. Resend gives you DNS records to add:
 
 | Type | Name                          | Value                    |
 |------|-------------------------------|--------------------------|
-| TXT  | resend._domainkey.strobee.in  | (provided by Resend)     |
-| TXT  | strobee.in                    | (SPF record from Resend) |
+| TXT  | resend._domainkey.strobdash.com  | (provided by Resend)     |
+| TXT  | strobdash.com                    | (SPF record from Resend) |
 
 3. Add these records in your domain registrar's DNS settings
 4. Wait 5-30 minutes for DNS propagation
 5. Click **Verify** in Resend dashboard
 
-Now emails from `reports@strobee.in` will land in inbox, not spam.
+Now emails from `reports@strobdash.com` will land in inbox, not spam.
 
 ---
 
@@ -244,12 +244,12 @@ After Railway backend is running, seed the mock data for testing:
 
 ```bash
 # Replace with your actual Railway URL
-curl -X POST https://api.strobee.in/api/mock/seed
+curl -X POST https://api.strobdash.com/api/mock/seed
 ```
 
 Test login:
 ```bash
-curl -s https://api.strobee.in/auth/login \
+curl -s https://api.strobdash.com/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"founder@glowbite.in","password":"glowbite123"}'
 ```
@@ -263,8 +263,8 @@ Should return JWT tokens.
 ### Checklist
 
 ```
-[ ] Health check: https://api.strobee.in/health → {"status": "ok"}
-[ ] Frontend loads: https://app.strobee.in → login page with Strobee bee logo
+[ ] Health check: https://api.strobdash.com/health → {"status": "ok"}
+[ ] Frontend loads: https://app.strobdash.com → login page with Strobee bee logo
 [ ] Signup works: create a new account
 [ ] Login works: login with test account
 [ ] Chat works: send a message, get streaming response
@@ -277,7 +277,7 @@ Should return JWT tokens.
 
 SSH/exec into Railway or run locally pointed at prod DB:
 ```bash
-curl -X POST https://api.strobee.in/api/mock/seed
+curl -X POST https://api.strobdash.com/api/mock/seed
 # Then use the test script from the testing guide to trigger a report
 ```
 
@@ -355,7 +355,7 @@ When you need more power:
 ```
 [x] HTTPS — Railway and Vercel auto-provision SSL
 [x] Tokens encrypted at rest — Fernet encryption in DB
-[x] CORS locked — only app.strobee.in allowed
+[x] CORS locked — only app.strobdash.com allowed
 [x] Brute force protection — 10 login attempts/IP/15min
 [x] .gitignore — .env excluded from git
 [x] Strong JWT secret — 32-byte random
@@ -391,7 +391,7 @@ If you see "relation does not exist" errors:
 ### Emails going to spam
 
 - Verify domain in Resend (Step 6b)
-- Check DNS records propagated: `dig TXT strobee.in`
+- Check DNS records propagated: `dig TXT strobdash.com`
 - Resend free tier sends from shared IP — domain verification helps deliverability
 
 ### Redis connection errors

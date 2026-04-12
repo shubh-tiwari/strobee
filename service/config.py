@@ -50,7 +50,7 @@ class Settings(BaseSettings):
 
     # Email (Resend)
     resend_api_key: str = ""
-    report_from_email: str = "reports@strobee.in"
+    report_from_email: str = "reports@strobdash.com"
 
     # Model routing
     haiku_model: str = "claude-haiku-4-5-20251001"

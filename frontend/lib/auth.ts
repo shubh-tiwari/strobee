@@ -38,7 +38,7 @@ export function redirectToApp(path: string) {
 
   // Only redirect cross-domain when on the marketing site (root or www)
   const needsCrossDomain =
-    hostname === "strobee.in" || hostname === "www.strobee.in";
+    hostname === "strobdash.com" || hostname === "www.strobdash.com";
 
   if (!needsCrossDomain) {
     // localhost, vercel.app, app.strobee.in — stay on same domain
@@ -51,9 +51,9 @@ export function redirectToApp(path: string) {
   const refresh = getRefreshToken();
   if (access && refresh) {
     const encoded = btoa(JSON.stringify({ access, refresh }));
-    window.location.href = `https://app.strobee.in${path}#auth=${encoded}`;
+    window.location.href = `https://app.strobdash.com${path}#auth=${encoded}`;
   } else {
-    window.location.href = `https://app.strobee.in${path}`;
+    window.location.href = `https://app.strobdash.com${path}`;
   }
 }
 

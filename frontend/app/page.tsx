@@ -232,7 +232,7 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
-              <a href="mailto:hello@strobee.in?subject=Enterprise Plan Inquiry"
+              <a href="mailto:hello@strobdash.com?subject=Enterprise Plan Inquiry"
                 className="block mt-7 text-center py-2.5 border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:border-slate-300 transition-colors">
                 Talk to Us
               </a>
