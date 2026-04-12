@@ -232,8 +232,10 @@ async def delete_account(
     if not verify_password(req.password, brand.password_hash):
         raise HTTPException(status_code=401, detail="Incorrect password")
 
-    # CASCADE delete removes all related data
-    await db.delete(brand)
+    # Use raw SQL delete — PostgreSQL CASCADE handles related tables
+    import uuid
+    from sqlalchemy import text
+    await db.execute(text("DELETE FROM brands WHERE id = :id"), {"id": uuid.UUID(brand_id)})
     await db.commit()
 
     return {"status": "ok", "message": "Account and all data permanently deleted."}
