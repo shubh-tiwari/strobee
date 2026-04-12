@@ -100,6 +100,13 @@ function LoginForm() {
                 className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500" />
             </div>
             {error && <p className="text-sm text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
+            {mode === "login" && (
+              <div className="text-right">
+                <Link href="/forgot-password" className="text-xs text-amber-600 hover:text-amber-700 font-medium">
+                  Forgot password?
+                </Link>
+              </div>
+            )}
             <button type="submit" disabled={loading}
               className="w-full py-2.5 bg-slate-900 text-white font-semibold rounded-lg hover:bg-slate-800 transition-colors disabled:opacity-50 text-sm">
               {loading ? "..." : mode === "signup" ? "Start 14-Day Free Trial" : "Login"}

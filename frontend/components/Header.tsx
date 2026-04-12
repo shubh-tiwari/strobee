@@ -9,6 +9,7 @@ const NAV = [
   { href: "/chat", label: "Chat" },
   { href: "/dashboard", label: "Dashboard" },
   { href: "/connect", label: "Connect" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export default function Header() {
