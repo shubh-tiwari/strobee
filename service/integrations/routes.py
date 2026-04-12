@@ -44,7 +44,8 @@ class ConnectOAuthRequest(BaseModel):
 
 
 class ConnectCredentialRequest(BaseModel):
-    """For platforms with API key or username/password auth."""
+    """For all platform connection types."""
+    redirect_uri: Optional[str] = None
     access_token: Optional[str] = None
     refresh_token: Optional[str] = None
     api_key: Optional[str] = None
