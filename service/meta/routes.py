@@ -84,14 +84,30 @@ async def meta_oauth_callback(
             token_expiry=datetime.utcnow() + timedelta(days=60),
         )
 
-        from fastapi.responses import RedirectResponse
+        from fastapi.responses import HTMLResponse
         frontend_url = settings.frontend_url
-        return RedirectResponse(url=f"{frontend_url}/connect?meta=connected")
+        return HTMLResponse(f"""
+        <html><body>
+        <script>
+          if (window.opener) {{ window.opener.location.reload(); window.close(); }}
+          else {{ window.location.href = '{frontend_url}/connect?meta=connected'; }}
+        </script>
+        <p>Meta Ads connected! This window will close automatically.</p>
+        </body></html>
+        """)
 
     except Exception as e:
-        from fastapi.responses import RedirectResponse
+        from fastapi.responses import HTMLResponse
         frontend_url = get_settings().frontend_url
-        return RedirectResponse(url=f"{frontend_url}/connect?meta=failed")
+        return HTMLResponse(f"""
+        <html><body>
+        <script>
+          if (window.opener) {{ window.opener.location.reload(); window.close(); }}
+          else {{ window.location.href = '{frontend_url}/connect?meta=failed'; }}
+        </script>
+        <p>Meta connection failed. This window will close.</p>
+        </body></html>
+        """)
 
 
 @router.get("/accounts", response_model=list[MetaAdAccount])

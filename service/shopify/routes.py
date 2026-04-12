@@ -84,15 +84,34 @@ async def shopify_oauth_callback(
         finally:
             await client.close()
 
-        # Redirect back to the frontend app
-        from fastapi.responses import RedirectResponse
-        frontend_url = settings.frontend_url
-        return RedirectResponse(url=f"{frontend_url}/connect?shopify=connected")
+        # Close the popup and refresh the parent window
+        from fastapi.responses import HTMLResponse
+        return HTMLResponse("""
+        <html><body>
+        <script>
+          if (window.opener) {
+            window.opener.location.reload();
+            window.close();
+          } else {
+            window.location.href = '""" + settings.frontend_url + """/connect?shopify=connected';
+          }
+        </script>
+        <p>Shopify connected! This window will close automatically.</p>
+        </body></html>
+        """)
 
     except Exception as e:
-        from fastapi.responses import RedirectResponse
+        from fastapi.responses import HTMLResponse
         frontend_url = get_settings().frontend_url
-        return RedirectResponse(url=f"{frontend_url}/connect?shopify=failed")
+        return HTMLResponse(f"""
+        <html><body>
+        <script>
+          if (window.opener) {{ window.opener.location.reload(); window.close(); }}
+          else {{ window.location.href = '{frontend_url}/connect?shopify=failed'; }}
+        </script>
+        <p>Shopify connection failed. This window will close.</p>
+        </body></html>
+        """)
 
 
 # ─── Data Endpoints ──────────────────────────────────────────────────────────
