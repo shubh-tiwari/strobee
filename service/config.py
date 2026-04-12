@@ -4,7 +4,8 @@ from functools import lru_cache
 
 class Settings(BaseSettings):
     # App
-    app_url: str = "http://localhost:8000"
+    app_url: str = "http://localhost:8001"
+    frontend_url: str = "http://localhost:3000"
     debug: bool = False
 
     # Encryption (for tokens at rest)

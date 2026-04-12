@@ -84,11 +84,15 @@ async def shopify_oauth_callback(
         finally:
             await client.close()
 
-        # Redirect back to the app
-        return {"status": "ok", "shop_domain": shop, "message": "Shopify connected successfully"}
+        # Redirect back to the frontend app
+        from fastapi.responses import RedirectResponse
+        frontend_url = settings.frontend_url
+        return RedirectResponse(url=f"{frontend_url}/connect?shopify=connected")
 
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Shopify OAuth failed: {e}")
+        from fastapi.responses import RedirectResponse
+        frontend_url = get_settings().frontend_url
+        return RedirectResponse(url=f"{frontend_url}/connect?shopify=failed")
 
 
 # ─── Data Endpoints ──────────────────────────────────────────────────────────

@@ -84,15 +84,14 @@ async def meta_oauth_callback(
             token_expiry=datetime.utcnow() + timedelta(days=60),
         )
 
-        return {
-            "status": "ok",
-            "platform": "meta",
-            "account_id": account_id,
-            "message": "Meta Ads connected successfully",
-        }
+        from fastapi.responses import RedirectResponse
+        frontend_url = settings.frontend_url
+        return RedirectResponse(url=f"{frontend_url}/connect?meta=connected")
 
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Meta OAuth failed: {e}")
+        from fastapi.responses import RedirectResponse
+        frontend_url = get_settings().frontend_url
+        return RedirectResponse(url=f"{frontend_url}/connect?meta=failed")
 
 
 @router.get("/accounts", response_model=list[MetaAdAccount])
