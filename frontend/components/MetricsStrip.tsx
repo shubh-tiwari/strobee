@@ -1,0 +1,50 @@
+"use client";
+import MetricCard from "./MetricCard";
+import { formatINR, formatPct } from "@/lib/format";
+import type { DerivedMetrics } from "@/lib/types";
+
+interface Props {
+  metrics: DerivedMetrics | null;
+}
+
+export default function MetricsStrip({ metrics }: Props) {
+  if (!metrics) return null;
+
+  return (
+    <div className="flex gap-2 overflow-x-auto px-4 py-3 bg-slate-50 border-b border-slate-200">
+      <MetricCard
+        label="Revenue"
+        value={formatINR(metrics.total_revenue)}
+        tooltip="Total revenue across all connected platforms (Shopify, Amazon, Flipkart, etc.) for this period."
+      />
+      <MetricCard
+        label="True ROAS"
+        value={metrics.true_roas?.toFixed(2) || "—"}
+        positive={metrics.true_roas ? metrics.true_roas >= 2 : undefined}
+        tooltip="Return on Ad Spend AFTER subtracting RTO (return to origin) shipping losses. Below 2.0 means you're likely losing money on ads."
+      />
+      <MetricCard
+        label="True CAC"
+        value={metrics.true_cac ? formatINR(metrics.true_cac) : "—"}
+        tooltip="Cost to acquire one customer, including ad spend AND logistics costs. Lower is better."
+      />
+      <MetricCard
+        label="TACoS"
+        value={formatPct(metrics.blended_tacos)}
+        positive={metrics.blended_tacos ? metrics.blended_tacos <= 12 : undefined}
+        tooltip="Total Ad Cost of Sale — what % of your revenue goes to ads across all platforms. Healthy range: 8-12%."
+      />
+      <MetricCard
+        label="RTO Loss"
+        value={formatINR(metrics.rto_loss)}
+        positive={false}
+        tooltip="Money lost to Return-to-Origin shipments — you pay forward + return shipping on orders that come back. Reducing COD orders helps."
+      />
+      <MetricCard
+        label="Orders"
+        value={metrics.total_orders.toLocaleString("en-IN")}
+        tooltip="Total orders across all connected sales channels for this period."
+      />
+    </div>
+  );
+}
