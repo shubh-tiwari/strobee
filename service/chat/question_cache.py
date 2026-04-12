@@ -1,0 +1,127 @@
+"""
+Common question cache — serves deterministic answers from pre-computed data
+without making an LLM call. Saves cost and improves latency.
+"""
+
+from service.chat.models import DerivedMetrics, Alert, UnifiedSnapshot
+
+COMMON_PATTERNS = {
+    "what is my roas": "roas_summary",
+    "what's my roas": "roas_summary",
+    "show my roas": "roas_summary",
+    "roas": "roas_summary",
+    "total revenue": "revenue_summary",
+    "how much revenue": "revenue_summary",
+    "my revenue": "revenue_summary",
+    "total spend": "spend_summary",
+    "how much did i spend": "spend_summary",
+    "ad spend": "spend_summary",
+    "what is my cac": "cac_summary",
+    "my cac": "cac_summary",
+    "customer acquisition cost": "cac_summary",
+    "rto rate": "rto_summary",
+    "rto": "rto_summary",
+    "what alerts": "alerts_summary",
+    "any issues": "alerts_summary",
+    "any problems": "alerts_summary",
+}
+
+
+def classify_question(message: str) -> str | None:
+    """Return a cache key category if this is a common question, else None."""
+    msg = message.lower().strip().rstrip("?.")
+    for pattern, category in COMMON_PATTERNS.items():
+        if pattern in msg:
+            return category
+    return None
+
+
+def generate_cached_answer(
+    category: str,
+    metrics: DerivedMetrics,
+    alerts: list[Alert],
+    snapshot: UnifiedSnapshot,
+) -> str | None:
+    """Generate a deterministic answer from pre-computed data. No LLM call needed."""
+
+    if category == "roas_summary":
+        if metrics.true_roas is not None:
+            parts = [
+                f"Your **true ROAS** (after RTO losses) is **{metrics.true_roas:.2f}**.",
+                f"Total ad spend: ₹{metrics.total_ad_spend:,.0f}.",
+                f"Total revenue: ₹{metrics.total_revenue:,.0f}.",
+            ]
+            if metrics.rto_loss > 0:
+                parts.append(f"RTO loss eating into returns: ₹{metrics.rto_loss:,.0f}.")
+            if metrics.true_roas < 2.0:
+                parts.append("⚠️ This is below the healthy threshold of 2.0 — you're likely losing money on ads.")
+            return " ".join(parts)
+        return "ROAS data isn't available yet — make sure your ad platforms are connected."
+
+    if category == "revenue_summary":
+        if metrics.total_revenue > 0:
+            parts = [f"Your total revenue across all platforms is **₹{metrics.total_revenue:,.0f}**."]
+            if snapshot.shopify:
+                parts.append(f"Shopify: ₹{snapshot.shopify.order_summary.total_revenue:,.0f}.")
+            if snapshot.amazon:
+                parts.append(f"Amazon: ₹{snapshot.amazon.order_summary.total_revenue:,.0f}.")
+            if snapshot.flipkart:
+                parts.append(f"Flipkart: ₹{snapshot.flipkart.order_summary.total_revenue:,.0f}.")
+            parts.append(f"Total orders: {metrics.total_orders:,}.")
+            return " ".join(parts)
+        return "No revenue data available yet. Connect your sales channels to see revenue."
+
+    if category == "spend_summary":
+        if metrics.total_ad_spend > 0:
+            parts = [f"Your total ad spend across all platforms is **₹{metrics.total_ad_spend:,.0f}**."]
+            if metrics.meta_spend > 0:
+                parts.append(f"Meta: ₹{metrics.meta_spend:,.0f}.")
+            if metrics.google_spend > 0:
+                parts.append(f"Google: ₹{metrics.google_spend:,.0f}.")
+            if metrics.amazon_ad_spend > 0:
+                parts.append(f"Amazon: ₹{metrics.amazon_ad_spend:,.0f}.")
+            if metrics.blended_tacos is not None:
+                parts.append(f"Blended TACoS: {metrics.blended_tacos:.1f}%.")
+            return " ".join(parts)
+        return "No ad spend data available. Connect your ad platforms to track spend."
+
+    if category == "cac_summary":
+        if metrics.true_cac is not None:
+            parts = [
+                f"Your **true CAC** (including logistics cost) is **₹{metrics.true_cac:,.0f}**.",
+                f"Total ad spend: ₹{metrics.total_ad_spend:,.0f}.",
+                f"Total orders: {metrics.total_orders:,}.",
+            ]
+            return " ".join(parts)
+        return "CAC data isn't available — need both ad spend and orders data."
+
+    if category == "rto_summary":
+        if snapshot.logistics:
+            lg = snapshot.logistics
+            parts = [
+                f"Overall **RTO rate: {lg.overall_rto_rate:.1f}%**.",
+                f"{lg.total_rto} out of {lg.total_shipments} shipments returned.",
+                f"COD RTO: {lg.cod_rto_rate:.1f}% | Prepaid RTO: {lg.prepaid_rto_rate:.1f}%.",
+            ]
+            if metrics.rto_loss > 0:
+                parts.append(f"Estimated RTO loss: ₹{metrics.rto_loss:,.0f}.")
+            if lg.overall_rto_rate > 25:
+                parts.append("🚨 This is critically high — healthy is below 15%.")
+            return " ".join(parts)
+        return "No logistics data connected. Connect Shiprocket or another provider to see RTO rates."
+
+    if category == "alerts_summary":
+        if not alerts:
+            return "✅ No issues detected — all metrics are within healthy ranges."
+        critical = [a for a in alerts if a.severity == "critical"]
+        warnings = [a for a in alerts if a.severity == "warning"]
+        parts = [f"You have **{len(alerts)} active alerts** — {len(critical)} critical, {len(warnings)} warnings."]
+        for a in critical[:3]:
+            parts.append(f"\n🚨 **{a.title}**: {a.detail}")
+        for a in warnings[:2]:
+            parts.append(f"\n⚠️ **{a.title}**: {a.detail}")
+        if len(alerts) > 5:
+            parts.append(f"\n...and {len(alerts) - 5} more. Ask me about any specific issue.")
+        return "".join(parts)
+
+    return None
