@@ -40,7 +40,8 @@ app = FastAPI(
 ALLOWED_ORIGINS = [
     "http://localhost:3000",      # Next.js dev
     "http://localhost:8001",      # API dev
-    "https://app.strobee.in",     # Production
+    "https://app.strobee.in",     # Production (custom domain)
+    "https://strobee.vercel.app", # Vercel default domain
 ]
 
 app.add_middleware(
