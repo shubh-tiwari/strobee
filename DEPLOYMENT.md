@@ -162,18 +162,30 @@ Cost: ~₹500-800/year for a `.in` domain.
 
 ### 5b. DNS setup
 
-Add these DNS records:
+Add these DNS records at your domain registrar:
 
-| Type  | Name  | Value                                    | Purpose         |
-|-------|-------|------------------------------------------|-----------------|
-| CNAME | app   | cname.vercel-dns.com                     | Frontend        |
-| CNAME | api   | strobee-production.up.railway.app        | Backend API     |
+| Type  | Name  | Value                                    | Purpose                    |
+|-------|-------|------------------------------------------|----------------------------|
+| A     | @     | 76.76.21.21                              | strobee.in → Vercel        |
+| CNAME | www   | cname.vercel-dns.com                     | www.strobee.in → Vercel    |
+| CNAME | app   | cname.vercel-dns.com                     | app.strobee.in → Vercel    |
+| CNAME | api   | strobee-production.up.railway.app        | api.strobee.in → Railway   |
+
+**Domain strategy:**
+- `strobee.in` / `www.strobee.in` → Landing page (public, no login)
+- `app.strobee.in` → Dashboard, chat, settings (logged-in users)
+- `api.strobee.in` → Backend API
+
+All three frontend domains serve the same Next.js app. The routing handles what's public vs protected.
 
 ### 5c. Connect domains to services
 
 **Vercel:**
-1. Project Settings → Domains → Add `app.strobee.in`
-2. Vercel auto-provisions SSL certificate
+1. Project Settings → Domains → Add all three:
+   - `strobee.in`
+   - `www.strobee.in`
+   - `app.strobee.in`
+2. Vercel auto-provisions SSL certificates for each
 
 **Railway:**
 1. Backend service → Settings → Networking → Custom Domain → Add `api.strobee.in`
@@ -186,7 +198,11 @@ Add these DNS records:
 NEXT_PUBLIC_API_URL=https://api.strobee.in
 ```
 
-**Railway** — the CORS in your code already allows `https://app.strobee.in`.
+**Railway** — CORS already allows all domains:
+- `https://strobee.in`
+- `https://www.strobee.in`
+- `https://app.strobee.in`
+- `https://strobee.vercel.app`
 
 ### 5e. Redeploy both
 

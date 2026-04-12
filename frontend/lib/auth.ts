@@ -24,3 +24,59 @@ export function clearTokens() {
 export function isLoggedIn(): boolean {
   return !!getAccessToken();
 }
+
+/**
+ * Determine if we need a cross-domain redirect after login.
+ *
+ * - localhost / vercel.app / app.strobee.in → same domain, just navigate
+ * - www.strobee.in / strobee.in → redirect to app.strobee.in with tokens
+ */
+export function redirectToApp(path: string) {
+  if (typeof window === "undefined") return;
+
+  const hostname = window.location.hostname;
+
+  // Only redirect cross-domain when on the marketing site (root or www)
+  const needsCrossDomain =
+    hostname === "strobee.in" || hostname === "www.strobee.in";
+
+  if (!needsCrossDomain) {
+    // localhost, vercel.app, app.strobee.in — stay on same domain
+    window.location.href = path;
+    return;
+  }
+
+  // On www/root → redirect to app subdomain with tokens in hash
+  const access = getAccessToken();
+  const refresh = getRefreshToken();
+  if (access && refresh) {
+    const encoded = btoa(JSON.stringify({ access, refresh }));
+    window.location.href = `https://app.strobee.in${path}#auth=${encoded}`;
+  } else {
+    window.location.href = `https://app.strobee.in${path}`;
+  }
+}
+
+/**
+ * On app subdomain, check URL hash for tokens passed from www domain.
+ * Call this on app load.
+ */
+export function consumeAuthFromHash() {
+  if (typeof window === "undefined") return;
+
+  const hash = window.location.hash;
+  if (!hash.startsWith("#auth=")) return;
+
+  try {
+    const encoded = hash.slice(6);
+    const { access, refresh } = JSON.parse(atob(encoded));
+    if (access && refresh) {
+      setTokens(access, refresh);
+    }
+  } catch {
+    // ignore malformed hash
+  }
+
+  // Clean up the URL
+  window.history.replaceState(null, "", window.location.pathname);
+}

@@ -2,11 +2,13 @@
 Shopify API routes — OAuth flow, order/product/customer endpoints, webhooks.
 """
 
-from fastapi import APIRouter, HTTPException, Query, Request
+from fastapi import APIRouter, HTTPException, Query, Request, Depends
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from service.database import get_db
 from service.shopify.client import ShopifyClient
 from service.shopify.models import (
     ShopifyConnectRequest,
-    ShopifyOAuthCallback,
     ShopifyInsight,
     ShopifyOrderSummary,
     ShopifyTopSKU,
@@ -18,6 +20,7 @@ from service.shopify.models import (
 )
 from service.cache import cached, invalidate
 from service.config import get_settings
+from service.db.crud import get_integration, upsert_integration
 
 router = APIRouter()
 
@@ -27,10 +30,7 @@ router = APIRouter()
 
 @router.post("/auth/install")
 async def install_shopify(req: ShopifyConnectRequest):
-    """
-    Step 1: Generate the Shopify OAuth install URL.
-    Frontend redirects the user to this URL.
-    """
+    """Step 1: Generate the Shopify OAuth install URL."""
     settings = get_settings()
     redirect_uri = f"{settings.app_url}/api/shopify/auth/callback"
     install_url = ShopifyClient.get_install_url(req.shop_domain, redirect_uri)
@@ -41,17 +41,37 @@ async def install_shopify(req: ShopifyConnectRequest):
 async def shopify_oauth_callback(
     code: str = Query(...),
     shop: str = Query(...),
-    hmac: str = Query(...),
-    timestamp: str = Query(...),
+    hmac: str = Query(None),
+    timestamp: str = Query(None),
+    db: AsyncSession = Depends(get_db),
 ):
     """
     Step 2: Shopify redirects here after merchant approves.
-    Exchange code for permanent access token.
+    Exchange code for permanent access token and save to DB.
     """
     try:
         access_token = await ShopifyClient.exchange_code(shop, code)
-        # TODO: store integration in DB (brand_id from state param, platform='shopify',
-        #       access_token, shop_domain=shop)
+
+        # Find the brand that initiated this OAuth (stored with pending_oauth flag)
+        from sqlalchemy import select
+        from service.db.models import Integration
+        result = await db.execute(
+            select(Integration).where(
+                Integration.shop_domain == shop,
+                Integration.platform == "shopify",
+                Integration.is_active == True,
+            )
+        )
+        integration = result.scalar_one_or_none()
+
+        if integration:
+            # Save the real token
+            await upsert_integration(
+                db, str(integration.brand_id), "shopify",
+                access_token=access_token,
+                shop_domain=shop,
+                meta_data={"pending_oauth": False},
+            )
 
         # Register order webhook for cache invalidation
         settings = get_settings()
@@ -59,14 +79,14 @@ async def shopify_oauth_callback(
         try:
             webhook_url = f"{settings.app_url}/api/shopify/webhooks/orders"
             await client.register_order_webhook(webhook_url)
+        except Exception:
+            pass  # Webhook registration is nice-to-have, don't block on failure
         finally:
             await client.close()
 
-        return {
-            "status": "ok",
-            "shop_domain": shop,
-            "message": "Shopify connected successfully",
-        }
+        # Redirect back to the app
+        return {"status": "ok", "shop_domain": shop, "message": "Shopify connected successfully"}
+
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"Shopify OAuth failed: {e}")
 
@@ -83,7 +103,6 @@ async def get_full_insight(
     """Full Shopify snapshot: orders, SKUs, cities, trends, customers."""
     client = ShopifyClient(shop_domain, access_token)
     try:
-
         async def fetch():
             result = await client.get_full_insight(days)
             return result.model_dump()
@@ -214,26 +233,15 @@ async def get_customer_summary(
 
 @router.post("/webhooks/orders")
 async def shopify_order_webhook(request: Request):
-    """
-    Receives Shopify order/create webhook.
-    Invalidates cache so next request fetches fresh data.
-    """
+    """Receives Shopify order/create webhook. Invalidates cache."""
     body = await request.body()
     hmac_header = request.headers.get("X-Shopify-Hmac-Sha256", "")
 
     if not ShopifyClient.verify_webhook(body, hmac_header):
         raise HTTPException(status_code=401, detail="Invalid webhook signature")
 
-    # Extract shop domain from header
     shop_domain = request.headers.get("X-Shopify-Shop-Domain", "")
     if shop_domain:
         await invalidate(f"shopify:{shop_domain}:*")
 
-    return {"status": "ok"}
-
-
-@router.post("/invalidate-cache/{shop_domain}")
-async def invalidate_shopify_cache(shop_domain: str):
-    """Manually invalidate Shopify cache for a store."""
-    await invalidate(f"shopify:{shop_domain}:*")
     return {"status": "ok"}

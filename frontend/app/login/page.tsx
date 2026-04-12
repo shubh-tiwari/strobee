@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useAuth } from "@/lib/hooks/useAuth";
 import { apiJSON } from "@/lib/api";
-import { isLoggedIn } from "@/lib/auth";
+import { isLoggedIn, redirectToApp } from "@/lib/auth";
 import StrobeeLogo from "@/components/StrobeeLogo";
 import type { IntegrationsResponse } from "@/lib/types";
 
@@ -40,14 +40,14 @@ function LoginForm() {
     try {
       if (mode === "signup") {
         await signup(name, email, password);
-        router.push("/connect");
+        redirectToApp("/connect");
       } else {
         await login(email, password);
         try {
           const intg = await apiJSON<IntegrationsResponse>("/api/integrations/");
-          router.push(intg.connected.length > 0 ? "/chat" : "/connect");
+          redirectToApp(intg.connected.length > 0 ? "/chat" : "/connect");
         } catch {
-          router.push("/connect");
+          redirectToApp("/connect");
         }
       }
     } catch (e: any) {

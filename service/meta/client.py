@@ -16,7 +16,10 @@ class MetaAdsClient:
 
     def __init__(self, access_token: str):
         self.access_token = access_token
-        self._client = httpx.AsyncClient(timeout=30)
+        self._client = httpx.AsyncClient(
+            timeout=30,
+            headers={"Authorization": f"Bearer {access_token}"},
+        )
 
     async def close(self):
         await self._client.aclose()
@@ -43,10 +46,7 @@ class MetaAdsClient:
         """List all ad accounts the user has access to."""
         resp = await self._client.get(
             f"{BASE_URL}/me/adaccounts",
-            params={
-                "access_token": self.access_token,
-                "fields": "account_id,name,currency,account_status",
-            },
+            params={"fields": "account_id,name,currency,account_status"},
         )
         resp.raise_for_status()
         data = resp.json().get("data", [])
@@ -62,7 +62,6 @@ class MetaAdsClient:
         acc_resp = await self._client.get(
             f"{BASE_URL}/act_{account_id}/insights",
             params={
-                "access_token": self.access_token,
                 "fields": "spend,impressions,clicks,ctr,cpc,cpm,actions,action_values",
                 "date_preset": date_preset,
             },
@@ -70,19 +69,27 @@ class MetaAdsClient:
         acc_resp.raise_for_status()
         acc_data = acc_resp.json().get("data", [{}])[0] if acc_resp.json().get("data") else {}
 
-        # Campaign-level
-        camp_resp = await self._client.get(
-            f"{BASE_URL}/act_{account_id}/insights",
-            params={
-                "access_token": self.access_token,
-                "fields": "campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,action_values",
-                "level": "campaign",
-                "date_preset": date_preset,
-                "limit": 50,
-            },
-        )
-        camp_resp.raise_for_status()
-        camp_data = camp_resp.json().get("data", [])
+        # Campaign-level (paginated — fetch all campaigns)
+        camp_data = []
+        camp_url = f"{BASE_URL}/act_{account_id}/insights"
+        camp_params = {
+            "fields": "campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,action_values",
+            "level": "campaign",
+            "date_preset": date_preset,
+            "limit": 100,
+        }
+        while camp_url:
+            camp_resp = await self._client.get(camp_url, params=camp_params)
+            camp_resp.raise_for_status()
+            resp_json = camp_resp.json()
+            camp_data.extend(resp_json.get("data", []))
+            # Follow pagination cursor
+            next_page = resp_json.get("paging", {}).get("next")
+            if next_page:
+                camp_url = next_page
+                camp_params = {}  # next URL includes all params
+            else:
+                break
 
         # Parse campaigns
         campaigns = []
@@ -141,7 +148,6 @@ class MetaAdsClient:
         resp = await self._client.get(
             f"{BASE_URL}/{campaign_id}/insights",
             params={
-                "access_token": self.access_token,
                 "fields": "campaign_id,campaign_name,spend,impressions,clicks,ctr,cpc,cpm,actions,action_values",
                 "date_preset": date_preset,
             },
