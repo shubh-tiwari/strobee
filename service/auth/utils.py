@@ -2,7 +2,7 @@
 Password hashing and JWT token utilities.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 import bcrypt
 import jwt
 
@@ -19,7 +19,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 def create_access_token(brand_id: str) -> str:
     settings = get_settings()
-    expire = datetime.utcnow() + timedelta(minutes=settings.jwt_access_expiry_minutes)
+    expire = datetime.now(timezone.utc) + timedelta(minutes=settings.jwt_access_expiry_minutes)
     payload = {
         "brand_id": brand_id,
         "type": "access",
@@ -30,7 +30,7 @@ def create_access_token(brand_id: str) -> str:
 
 def create_refresh_token(brand_id: str) -> str:
     settings = get_settings()
-    expire = datetime.utcnow() + timedelta(days=settings.jwt_refresh_expiry_days)
+    expire = datetime.now(timezone.utc) + timedelta(days=settings.jwt_refresh_expiry_days)
     payload = {
         "brand_id": brand_id,
         "type": "refresh",

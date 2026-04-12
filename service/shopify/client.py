@@ -8,7 +8,7 @@ Scopes: read_orders, read_products, read_customers, read_analytics
 import hashlib
 import hmac
 import httpx
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import Counter, defaultdict
 from typing import Optional
 
@@ -92,7 +92,7 @@ class ShopifyClient:
         self, days: int = 30, status: str = "any"
     ) -> list[dict]:
         """Fetch all orders with pagination. Shopify max 250 per page."""
-        created_at_min = (datetime.utcnow() - timedelta(days=days)).isoformat() + "Z"
+        created_at_min = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() + "Z"
         all_orders = []
         params = {
             "created_at_min": created_at_min,
@@ -421,7 +421,7 @@ class ShopifyClient:
                     variants_count=len(variants),
                     total_inventory=total_inv,
                     price_range=price_range,
-                    created_at=p.get("created_at", datetime.utcnow().isoformat()),
+                    created_at=p.get("created_at", datetime.now(timezone.utc).isoformat()),
                     tags=[t.strip() for t in p.get("tags", "").split(",") if t.strip()],
                 )
             )

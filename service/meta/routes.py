@@ -2,7 +2,7 @@
 Meta Ads API routes — OAuth callback, insights, campaign details.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -81,7 +81,7 @@ async def meta_oauth_callback(
             db, brand_id, "meta",
             access_token=token_resp.access_token,
             account_id=account_id,
-            token_expiry=datetime.utcnow() + timedelta(days=60),
+            token_expiry=datetime.now(timezone.utc) + timedelta(days=60),
         )
 
         from fastapi.responses import HTMLResponse

@@ -3,7 +3,7 @@ Rate limiting dependency for chat endpoint.
 Checks plan access: free users can't chat, trial users expire after 14 days.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +33,7 @@ async def check_chat_limit(
     # Auto-expire trial
     if plan == "trial":
         trial_end = brand.created_at + timedelta(days=TRIAL_DAYS)
-        if datetime.utcnow() > trial_end:
+        if datetime.now(timezone.utc) > trial_end:
             brand.plan = "expired"
             plan = "expired"
             await db.commit()

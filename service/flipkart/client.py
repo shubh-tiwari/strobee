@@ -1,5 +1,5 @@
 import httpx
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from collections import Counter
 from service.flipkart.models import (
     FlipkartTokenResponse,
@@ -48,7 +48,7 @@ class FlipkartClient:
     async def get_orders(self, days: int = 30) -> tuple[list[FlipkartOrder], FlipkartOrderSummary]:
         """Fetch orders and compute summary."""
         headers = await self._auth_headers()
-        created_after = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%dT00:00:00Z")
+        created_after = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT00:00:00Z")
 
         all_orders: list[FlipkartOrder] = []
         next_url = f"{SELLER_API_BASE}/seller/orders/search"
@@ -70,7 +70,7 @@ class FlipkartClient:
             all_orders.append(
                 FlipkartOrder(
                     order_id=item.get("orderId", ""),
-                    order_date=item.get("orderDate", datetime.utcnow().isoformat()),
+                    order_date=item.get("orderDate", datetime.now(timezone.utc).isoformat()),
                     status=item.get("status", "APPROVED"),
                     sku=item.get("sku", ""),
                     product_title=item.get("title", ""),
@@ -100,7 +100,7 @@ class FlipkartClient:
                     all_orders.append(
                         FlipkartOrder(
                             order_id=item.get("orderId", ""),
-                            order_date=item.get("orderDate", datetime.utcnow().isoformat()),
+                            order_date=item.get("orderDate", datetime.now(timezone.utc).isoformat()),
                             status=item.get("status", ""),
                             sku=item.get("sku", ""),
                             product_title=item.get("title", ""),

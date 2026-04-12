@@ -5,7 +5,7 @@ Includes: rate limiting, model routing, precomputed cache, common question cache
 """
 
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, HTTPException, Query, Depends
 from fastapi.responses import StreamingResponse
@@ -82,7 +82,7 @@ async def chat(
                 yield f"data: {json.dumps({'type': 'text', 'content': cached_answer})}\n\n"
 
                 # Save conversation
-                now = datetime.utcnow().isoformat()
+                now = datetime.now(timezone.utc).isoformat()
                 messages = list(conv.messages or [])
                 messages.append({"role": "user", "content": req.message, "timestamp": now})
                 messages.append({"role": "assistant", "content": cached_answer, "timestamp": now})
@@ -123,7 +123,7 @@ async def chat(
             full_response = error_msg
 
         # 7. Save conversation to DB
-        now = datetime.utcnow().isoformat()
+        now = datetime.now(timezone.utc).isoformat()
         messages = list(conv.messages or [])
         messages.append({"role": "user", "content": req.message, "timestamp": now})
         messages.append({"role": "assistant", "content": full_response, "timestamp": now})

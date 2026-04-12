@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 from typing import Optional
-from datetime import datetime
+from datetime import datetime, timezone
 
 from service.shopify.models import ShopifyInsight
 from service.meta.models import MetaAccountInsight
@@ -24,14 +24,14 @@ class ChatRequest(BaseModel):
 class ChatMessage(BaseModel):
     role: str  # "user" | "assistant"
     content: str
-    timestamp: datetime = datetime.utcnow()
+    timestamp: datetime = datetime.now(timezone.utc)
 
 
 class Conversation(BaseModel):
     id: str
     brand_id: str
     messages: list[ChatMessage] = []
-    updated_at: datetime = datetime.utcnow()
+    updated_at: datetime = datetime.now(timezone.utc)
 
 
 # ─── Unified Snapshot ────────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ All functions take an AsyncSession and return ORM objects.
 """
 
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 from sqlalchemy import select, update, desc
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -101,7 +101,7 @@ async def upsert_integration(
         if meta_data is not None:
             existing.meta_data = encrypt_dict(meta_data)
         existing.is_active = True
-        existing.connected_at = datetime.utcnow()
+        existing.connected_at = datetime.now(timezone.utc)
         await db.commit()
         await db.refresh(existing)
         return existing
@@ -255,7 +255,7 @@ async def save_conversation_messages(
     await db.execute(
         update(ConversationDB)
         .where(ConversationDB.id == uuid.UUID(conversation_id))
-        .values(messages=trimmed, updated_at=datetime.utcnow())
+        .values(messages=trimmed, updated_at=datetime.now(timezone.utc))
     )
     await db.commit()
 

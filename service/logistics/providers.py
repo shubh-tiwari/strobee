@@ -5,7 +5,7 @@ Each provider has different auth and endpoints but we normalise to Shipment mode
 
 import httpx
 from abc import ABC, abstractmethod
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from service.logistics.models import Shipment, ShipmentStatus, LogisticsProvider
 
 # ─── Indian metro cities for classification ──────────────────────────────────
@@ -117,7 +117,7 @@ class ShiprocketProvider(BaseLogisticsProvider):
             if not data:
                 break
 
-            cutoff = datetime.utcnow() - timedelta(days=days)
+            cutoff = datetime.now(timezone.utc) - timedelta(days=days)
             for s in data:
                 created = datetime.fromisoformat(s.get("created_at", "").replace("Z", "+00:00"))
                 if created.replace(tzinfo=None) < cutoff:
@@ -179,7 +179,7 @@ class DelhiveryProvider(BaseLogisticsProvider):
     async def get_shipments(self, days: int = 30) -> list[Shipment]:
         headers = self._headers()
         all_shipments: list[Shipment] = []
-        date_from = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        date_from = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 
         # Delhivery packages endpoint with date filter
         page = 1
@@ -202,7 +202,7 @@ class DelhiveryProvider(BaseLogisticsProvider):
                 status = _normalise_status(p.get("status", ""), self.provider)
                 is_rto = status in (ShipmentStatus.RTO_INITIATED, ShipmentStatus.RTO_DELIVERED)
 
-                created = datetime.fromisoformat(p.get("created_at", datetime.utcnow().isoformat()))
+                created = datetime.fromisoformat(p.get("created_at", datetime.now(timezone.utc).isoformat()))
                 delivered_at = None
                 if p.get("delivered_date"):
                     delivered_at = datetime.fromisoformat(p["delivered_date"])
@@ -265,7 +265,7 @@ class XpressbeesProvider(BaseLogisticsProvider):
 
     async def get_shipments(self, days: int = 30) -> list[Shipment]:
         headers = self._headers()
-        date_from = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        date_from = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 
         resp = await self._client.get(
             f"{self.BASE_URL}/shipments",
@@ -279,7 +279,7 @@ class XpressbeesProvider(BaseLogisticsProvider):
         for s in data:
             status = _normalise_status(s.get("status", ""), self.provider)
             is_rto = status in (ShipmentStatus.RTO_INITIATED, ShipmentStatus.RTO_DELIVERED)
-            created = datetime.fromisoformat(s.get("created_at", datetime.utcnow().isoformat()))
+            created = datetime.fromisoformat(s.get("created_at", datetime.now(timezone.utc).isoformat()))
 
             shipments.append(Shipment(
                 awb=str(s.get("awb_number", "")),
@@ -361,7 +361,7 @@ class BlueDartProvider(BaseLogisticsProvider):
                 destination_pincode=str(scans.get("DestinationPin", "")),
                 payment_mode="COD" if scans.get("ProductType") == "COD" else "PREPAID",
                 shipping_cost=0,
-                created_at=datetime.utcnow(),
+                created_at=datetime.now(timezone.utc),
                 is_rto=status in (ShipmentStatus.RTO_INITIATED, ShipmentStatus.RTO_DELIVERED),
             ))
         return shipments
@@ -386,14 +386,14 @@ class EcomExpressProvider(BaseLogisticsProvider):
         pass
 
     async def get_shipments(self, days: int = 30) -> list[Shipment]:
-        date_from = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        date_from = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
         resp = await self._client.get(
             f"{self.BASE_URL}/fetch_order/",
             params={
                 "username": self.username,
                 "password": self.api_token,
                 "from_date": date_from,
-                "to_date": datetime.utcnow().strftime("%Y-%m-%d"),
+                "to_date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             },
         )
         resp.raise_for_status()
@@ -417,7 +417,7 @@ class EcomExpressProvider(BaseLogisticsProvider):
                 payment_mode="COD" if o.get("payment") == "COD" else "PREPAID",
                 shipping_cost=float(o.get("rate", 0)),
                 cod_amount=float(o.get("cod_value", 0)) if o.get("cod_value") else None,
-                created_at=datetime.fromisoformat(o.get("order_date", datetime.utcnow().isoformat())),
+                created_at=datetime.fromisoformat(o.get("order_date", datetime.now(timezone.utc).isoformat())),
                 is_rto=is_rto,
             ))
         return shipments
@@ -446,7 +446,7 @@ class DTDCProvider(BaseLogisticsProvider):
 
     async def get_shipments(self, days: int = 30) -> list[Shipment]:
         headers = self._headers()
-        date_from = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        date_from = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 
         resp = await self._client.post(
             f"{self.BASE_URL}/shipment/list",
@@ -454,7 +454,7 @@ class DTDCProvider(BaseLogisticsProvider):
             json={
                 "customerCode": self.customer_code,
                 "fromDate": date_from,
-                "toDate": datetime.utcnow().strftime("%Y-%m-%d"),
+                "toDate": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
             },
         )
         resp.raise_for_status()
@@ -478,7 +478,7 @@ class DTDCProvider(BaseLogisticsProvider):
                 payment_mode="COD" if s.get("productType") == "COD" else "PREPAID",
                 shipping_cost=float(s.get("totalCharge", 0)),
                 cod_amount=float(s.get("codAmount", 0)) if s.get("codAmount") else None,
-                created_at=datetime.fromisoformat(s.get("bookingDate", datetime.utcnow().isoformat())),
+                created_at=datetime.fromisoformat(s.get("bookingDate", datetime.now(timezone.utc).isoformat())),
                 is_rto=is_rto,
             ))
         return shipments
@@ -507,7 +507,7 @@ class ShadowfaxProvider(BaseLogisticsProvider):
 
     async def get_shipments(self, days: int = 30) -> list[Shipment]:
         headers = self._headers()
-        date_from = (datetime.utcnow() - timedelta(days=days)).strftime("%Y-%m-%d")
+        date_from = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%d")
 
         resp = await self._client.get(
             f"{self.BASE_URL}/orders/",
@@ -535,7 +535,7 @@ class ShadowfaxProvider(BaseLogisticsProvider):
                 payment_mode="COD" if o.get("is_cod") else "PREPAID",
                 shipping_cost=float(o.get("delivery_charge", 0)),
                 cod_amount=float(o.get("cod_amount", 0)) if o.get("cod_amount") else None,
-                created_at=datetime.fromisoformat(o.get("created_at", datetime.utcnow().isoformat())),
+                created_at=datetime.fromisoformat(o.get("created_at", datetime.now(timezone.utc).isoformat())),
                 is_rto=is_rto,
             ))
         return shipments

@@ -1,5 +1,5 @@
 import httpx
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from service.config import get_settings
 from service.amazon.models import (
     AmazonOrderSummary,
@@ -56,7 +56,7 @@ class AmazonClient:
     async def get_orders(self, days: int = 30) -> AmazonOrderSummary:
         """Fetch orders from SP-API Orders endpoint."""
         headers = await self._sp_headers()
-        created_after = (datetime.utcnow() - timedelta(days=days)).isoformat() + "Z"
+        created_after = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat() + "Z"
 
         all_orders = []
         next_token = None

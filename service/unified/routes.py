@@ -2,7 +2,7 @@
 Unified endpoint — single payload with all platform data, metrics, alerts, and integration status.
 """
 
-from datetime import datetime
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -19,7 +19,7 @@ router = APIRouter()
 def _compute_status(integration) -> str:
     if not integration.is_active:
         return "disconnected"
-    if integration.token_expiry and integration.token_expiry < datetime.utcnow():
+    if integration.token_expiry and integration.token_expiry < datetime.now(timezone.utc):
         return "expired"
     return "connected"
 

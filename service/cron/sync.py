@@ -5,7 +5,7 @@ Refreshes expiring tokens and invalidates cache to force fresh data.
 
 import asyncio
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import httpx
 
@@ -57,7 +57,7 @@ async def _refresh_if_needed(db, integration):
         return  # Permanent token (Shopify, Delhivery, etc.)
 
     buffer = timedelta(hours=2)
-    if integration.token_expiry - buffer > datetime.utcnow():
+    if integration.token_expiry - buffer > datetime.now(timezone.utc):
         return  # Still valid with buffer
 
     platform = integration.platform
@@ -98,7 +98,7 @@ async def _refresh_google(db, brand_id: str, integration):
     await upsert_integration(
         db, brand_id, "google",
         access_token=data["access_token"],
-        token_expiry=datetime.utcnow() + timedelta(seconds=data.get("expires_in", 3600)),
+        token_expiry=datetime.now(timezone.utc) + timedelta(seconds=data.get("expires_in", 3600)),
     )
 
 
@@ -113,7 +113,7 @@ async def _refresh_meta(db, brand_id: str, integration):
         await upsert_integration(
             db, brand_id, "meta",
             access_token=token_resp.access_token,
-            token_expiry=datetime.utcnow() + timedelta(days=60),
+            token_expiry=datetime.now(timezone.utc) + timedelta(days=60),
         )
     except Exception:
         logger.warning(f"Meta token refresh failed for brand {brand_id} — may need re-auth")
@@ -139,5 +139,5 @@ async def _refresh_shiprocket(db, brand_id: str, integration):
     await upsert_integration(
         db, brand_id, "shiprocket",
         access_token=new_token,
-        token_expiry=datetime.utcnow() + timedelta(days=10),
+        token_expiry=datetime.now(timezone.utc) + timedelta(days=10),
     )

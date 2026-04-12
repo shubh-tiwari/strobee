@@ -2,7 +2,7 @@
 Billing / plan management routes.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
@@ -43,7 +43,7 @@ async def get_plan(
     # Trial info
     if plan == "trial":
         trial_end = brand.created_at + timedelta(days=TRIAL_DAYS)
-        days_left = (trial_end - datetime.utcnow()).days
+        days_left = (trial_end - datetime.now(timezone.utc)).days
         if days_left < 0:
             # Auto-expire
             brand.plan = "expired"

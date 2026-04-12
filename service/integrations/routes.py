@@ -3,7 +3,7 @@ Integration management — brands choose which platforms to connect.
 Handles OAuth initiation, credential storage, and disconnect.
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 from fastapi import APIRouter, HTTPException, Depends, Query
 from pydantic import BaseModel
@@ -66,7 +66,7 @@ class ConnectCredentialRequest(BaseModel):
 def _compute_status(integration) -> str:
     if not integration.is_active:
         return "disconnected"
-    if integration.token_expiry and integration.token_expiry < datetime.utcnow():
+    if integration.token_expiry and integration.token_expiry < datetime.now(timezone.utc):
         return "expired"
     return "connected"
 
@@ -158,7 +158,7 @@ async def connect_platform(
                 db, brand_id, "meta",
                 access_token=token_resp.access_token,
                 account_id=req.account_id,
-                token_expiry=datetime.utcnow() + timedelta(days=60),
+                token_expiry=datetime.now(timezone.utc) + timedelta(days=60),
             )
             return {"type": "connected", "platform": platform, "expires_in_days": 60}
         # Otherwise return OAuth URL
@@ -214,7 +214,7 @@ async def connect_platform(
         await upsert_integration(
             db, brand_id, "shiprocket",
             access_token=sr_token,
-            token_expiry=datetime.utcnow() + timedelta(days=10),
+            token_expiry=datetime.now(timezone.utc) + timedelta(days=10),
             meta_data={"email": req.email, "password": req.password},
         )
         return {"type": "connected", "platform": platform, "expires_in_days": 10}
