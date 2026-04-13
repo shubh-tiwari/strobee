@@ -41,10 +41,10 @@ export default function LandingPage() {
         </div>
 
         <h1 className="text-4xl md:text-6xl font-extrabold text-slate-900 leading-tight max-w-3xl mx-auto">
-          Your Meta ROAS is lying.
+          Meta ROAS ≠ profit.
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-500">
-            See the profit number.
+            See the real math.
           </span>
         </h1>
 
@@ -76,8 +76,8 @@ export default function LandingPage() {
             <div className="divide-y divide-slate-100">
               <div className="flex items-center justify-between px-6 py-5">
                 <div>
-                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Meta Ads dashboard says</div>
-                  <div className="text-sm text-slate-600 mt-1">Purchase ROAS (what Meta attributes)</div>
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Meta Ads dashboard</div>
+                  <div className="text-sm text-slate-600 mt-1">Purchase ROAS (gross, pre-shipping)</div>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-extrabold text-green-600">2.6</div>
@@ -86,18 +86,18 @@ export default function LandingPage() {
               </div>
               <div className="flex items-center justify-between px-6 py-5 bg-amber-50/50">
                 <div>
-                  <div className="text-xs font-semibold text-amber-700 uppercase tracking-wider">After Xpressbees RTO losses</div>
-                  <div className="text-sm text-slate-600 mt-1">ROAS after wasted forward + return shipping</div>
+                  <div className="text-xs font-semibold text-amber-700 uppercase tracking-wider">After courier RTO losses</div>
+                  <div className="text-sm text-slate-600 mt-1">ROAS after forward + return shipping costs</div>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-extrabold text-amber-600">1.4</div>
-                  <div className="text-[11px] font-semibold text-amber-700 uppercase">Not the healthy part</div>
+                  <div className="text-[11px] font-semibold text-amber-700 uppercase">Math starts shifting</div>
                 </div>
               </div>
               <div className="flex items-center justify-between px-6 py-5 bg-red-50/60">
                 <div>
                   <div className="text-xs font-semibold text-red-700 uppercase tracking-wider">At your 35% gross margin</div>
-                  <div className="text-sm text-slate-600 mt-1">Contribution ROAS — the actual profit number</div>
+                  <div className="text-sm text-slate-600 mt-1">Contribution ROAS — the profit number</div>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-extrabold text-red-600">0.49</div>
@@ -106,8 +106,8 @@ export default function LandingPage() {
               </div>
             </div>
             <div className="px-6 py-4 bg-slate-900 text-white text-sm">
-              Translation: you&apos;re <strong className="text-amber-400">burning ₹51</strong> on every ₹100 of Meta spend.
-              And Meta&apos;s dashboard said you were printing money.
+              You&apos;re <strong className="text-amber-400">burning ₹51 of profit</strong> on every ₹100 of Meta spend.
+              The dashboard number wasn&apos;t wrong — just incomplete.
             </div>
           </div>
 
