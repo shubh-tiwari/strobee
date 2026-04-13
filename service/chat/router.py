@@ -21,7 +21,7 @@ COMPLEX_PATTERNS = [
 
 def pick_model(message: str, plan: str, settings) -> str:
     """Return the Claude model ID to use for this message."""
-    limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["free"])
+    limits = PLAN_LIMITS.get(plan, PLAN_LIMITS["expired"])
     model_strategy = limits["model"]
 
     if model_strategy == "haiku_only":

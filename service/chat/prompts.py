@@ -3,17 +3,32 @@ Dynamic system prompt builder.
 Injects real brand data from all platforms, derived metrics, alerts, and India context.
 """
 
+from typing import Optional
+
+from service.chat.benchmarks import (
+    get_category_benchmarks,
+    get_tier_benchmarks,
+)
 from service.chat.models import UnifiedSnapshot, DerivedMetrics, Alert
+from service.db.models import Brand
 
 
 def build_system_prompt(
     snapshot: UnifiedSnapshot,
     metrics: DerivedMetrics,
     alerts: list[Alert],
+    brand: Optional[Brand] = None,
 ) -> str:
-    """Build the full system prompt grounded in real brand data."""
+    """Build the full system prompt grounded in real brand data.
+
+    When `brand` is provided, a per-brand context section (category, market
+    tier, margin, applicable benchmarks) is injected right after identity so
+    Claude applies the correct thresholds conversationally. Without it, Claude
+    falls back to the generic India benchmarks at the bottom.
+    """
     sections = [
-        _identity_section(),
+        _identity_section(brand),
+        _brand_context_section(brand),
         _rules_section(),
         _cross_channel_summary(metrics),
         _alerts_section(alerts),
@@ -29,16 +44,70 @@ def build_system_prompt(
         _city_insights(snapshot, metrics),
         _india_context(),
     ]
-    return "\n\n".join(sections)
+    # Filter out any empty sections (e.g. brand context when brand is None)
+    return "\n\n".join(s for s in sections if s)
 
 
 # ─── Identity & Rules ────────────────────────────────────────────────────────
 
 
-def _identity_section() -> str:
-    return """You are Strobee — an AI growth co-pilot for an Indian D2C brand. You have real-time access to their sales, advertising, and logistics data across every channel they operate on.
+def _identity_section(brand: Optional[Brand] = None) -> str:
+    brand_name = brand.name if brand and brand.name else "this Indian D2C brand"
+    return f"""You are Strobee — an AI growth co-pilot for {brand_name}. You have real-time access to their sales, advertising, and logistics data across every channel they operate on.
 
 You think like a sharp operator who has built brands from ₹10L/month to ₹10Cr/month. You give specific, actionable advice — not generic marketing theory. You speak like a co-founder in a WhatsApp group, not a consultant writing a deck."""
+
+
+def _brand_context_section(brand: Optional[Brand]) -> str:
+    """
+    Per-brand context: category, market tier, margin, and the category/tier
+    benchmarks the alert engine is using. Ensures Claude's conversational
+    reasoning stays consistent with the structured alerts.
+    """
+    if brand is None or (not brand.category and not brand.primary_market_tier):
+        return ""  # Will be filtered out of the prompt
+
+    cat_bm = get_category_benchmarks(brand.category)
+    tier_bm = get_tier_benchmarks(brand.primary_market_tier)
+
+    lines = ["═══ BRAND CONTEXT ═══"]
+
+    if brand.category:
+        lines.append(f"Category: {brand.category}")
+    else:
+        lines.append("Category: not set (using generic defaults — suggest user complete profile)")
+
+    if brand.primary_market_tier:
+        lines.append(f"Primary market: {brand.primary_market_tier}")
+    else:
+        lines.append("Primary market: not set (using mixed-tier defaults)")
+
+    if brand.gross_margin_pct is not None:
+        lines.append(f"Approximate gross margin: {brand.gross_margin_pct}% (self-reported)")
+
+    # Surface the exact thresholds the alert engine will apply — matching the
+    # literal values makes Claude's verbal reasoning line up with the alerts the
+    # user sees, which builds trust.
+    lines.append("")
+    lines.append("APPLIED BENCHMARKS for this brand (use these, not generic ones):")
+    cac_lo, cac_hi = cat_bm["cac_range"]
+    lines.append(f"  • CAC healthy range: ₹{cac_lo}–₹{cac_hi}")
+    lines.append(f"  • ROAS (after RTO) floor: {cat_bm['roas_after_rto_floor']} (below this = critical)")
+    lines.append(f"  • TACoS ceiling: {cat_bm['tacos_max']}%")
+    lines.append(f"  • Return-rate warning: {cat_bm['return_rate_warning']}%")
+    lines.append(f"  • Repeat-rate floor: {cat_bm['repeat_rate_floor']}%")
+    lines.append(f"  • COD-ratio warning: {tier_bm['cod_pct_warning']}% (tier-specific)")
+    lines.append(f"  • RTO warning / critical: {tier_bm['rto_rate_warning']}% / {tier_bm['rto_rate_critical']}%")
+    lines.append(f"  • COD-RTO critical: {tier_bm['cod_rto_rate_critical']}%")
+
+    lines.append("")
+    lines.append(
+        "When judging this brand's numbers, use the thresholds above — NOT the "
+        "generic India benchmarks at the bottom. If a number looks off, name the "
+        "applicable threshold (e.g. 'COD at 68% vs tier-2 warning at 65%')."
+    )
+
+    return "\n".join(lines)
 
 
 def _rules_section() -> str:
@@ -79,14 +148,41 @@ def _cross_channel_summary(metrics: DerivedMetrics) -> str:
     if spend_parts:
         lines.append(f"  Breakdown: {' | '.join(spend_parts)}")
 
-    lines.append(f"Total Revenue (all platforms): ₹{metrics.total_revenue:,.0f}")
-    lines.append(f"Total Orders: {metrics.total_orders:,}")
+    # Channel-distinct revenue (Shopify + Amazon + Flipkart + Zepto + Blinkit).
+    # Meta/Google "revenue" is attributed-only and overlaps with Shopify — do NOT
+    # sum it into total_revenue. It is shown below as an attribution signal.
+    lines.append(f"Total Revenue (channel-distinct): ₹{metrics.total_revenue:,.0f}")
+    lines.append(f"Total Orders (channel-distinct): {metrics.total_orders:,}")
+
+    # Meta / Google attribution — subset of Shopify, shown separately
+    if metrics.meta_attributed_revenue > 0 or metrics.google_attributed_revenue > 0:
+        attrib_parts = []
+        if metrics.meta_attributed_revenue > 0:
+            attrib_parts.append(
+                f"Meta attributes ₹{metrics.meta_attributed_revenue:,.0f} "
+                f"({metrics.meta_attributed_orders} purchases)"
+            )
+        if metrics.google_attributed_revenue > 0:
+            attrib_parts.append(
+                f"Google attributes ₹{metrics.google_attributed_revenue:,.0f} "
+                f"({metrics.google_attributed_orders} conversions)"
+            )
+        lines.append(f"Ad-attributed (subset of Shopify): {' | '.join(attrib_parts)}")
+
+    if metrics.meta_over_attribution_warning:
+        lines.append(
+            "⚠️ Meta attribution exceeds Shopify revenue by >20% — pixel may be "
+            "double-firing or attribution window is too wide. Flag this to the user."
+        )
 
     if metrics.blended_tacos is not None:
         lines.append(f"Blended TACoS: {metrics.blended_tacos:.1f}%")
 
-    if metrics.true_roas is not None:
-        lines.append(f"True ROAS (after RTO losses): {metrics.true_roas:.2f}")
+    if metrics.roas_after_rto is not None:
+        lines.append(
+            f"ROAS after RTO shipping loss: {metrics.roas_after_rto:.2f} "
+            f"(does NOT account for COGS, payment fees, coupons — not a profit metric)"
+        )
 
     if metrics.true_cac is not None:
         lines.append(f"True CAC (incl. logistics): ₹{metrics.true_cac:,.0f}")

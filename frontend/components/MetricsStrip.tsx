@@ -18,10 +18,10 @@ export default function MetricsStrip({ metrics }: Props) {
         tooltip="Total revenue across all connected platforms (Shopify, Amazon, Flipkart, etc.) for this period."
       />
       <MetricCard
-        label="True ROAS"
-        value={metrics.true_roas?.toFixed(2) || "—"}
-        positive={metrics.true_roas ? metrics.true_roas >= 2 : undefined}
-        tooltip="Return on Ad Spend AFTER subtracting RTO (return to origin) shipping losses. Below 2.0 means you're likely losing money on ads."
+        label="ROAS (after RTO)"
+        value={metrics.roas_after_rto?.toFixed(2) || "—"}
+        positive={metrics.roas_after_rto ? metrics.roas_after_rto >= 2 : undefined}
+        tooltip="Return on Ad Spend after subtracting RTO shipping losses. Does NOT account for COGS, payment fees, or coupons — so this is an upper bound, not profit. Below 2.0 here already signals likely losses."
       />
       <MetricCard
         label="True CAC"

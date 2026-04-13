@@ -1,10 +1,24 @@
 """
 Smart alert engine — generates actionable recommendations from cross-channel data.
-All functions are pure (no I/O). Takes UnifiedSnapshot + DerivedMetrics, returns alerts.
+All functions are pure (no I/O). Takes UnifiedSnapshot + DerivedMetrics + optional
+Brand, returns alerts.
+
+When brand is provided (and has category / primary_market_tier set), alert
+thresholds are pulled from service/chat/benchmarks.py — category-aware for
+margin/CAC/repeat-rate, tier-aware for COD/RTO. When brand is None or fields
+are unset, we fall back to generic "other" / "mixed" defaults (≈ the pre-3C
+hardcoded values).
 """
 
 from datetime import date, datetime
+from typing import Optional
+
+from service.chat.benchmarks import (
+    get_category_benchmarks,
+    get_tier_benchmarks,
+)
 from service.chat.models import UnifiedSnapshot, DerivedMetrics, Alert
+from service.db.models import Brand
 
 
 # ─── Festival Calendar (India) ───────────────────────────────────────────────
@@ -55,20 +69,32 @@ SEASONAL_PUSH = {
 }
 
 
-def generate_alerts(snapshot: UnifiedSnapshot, metrics: DerivedMetrics) -> list[Alert]:
-    """Generate all smart alerts from cross-channel data."""
+def generate_alerts(
+    snapshot: UnifiedSnapshot,
+    metrics: DerivedMetrics,
+    brand: Optional[Brand] = None,
+) -> list[Alert]:
+    """
+    Generate all smart alerts from cross-channel data.
+
+    When `brand` is provided, category- and tier-specific thresholds are used.
+    Otherwise falls back to generic defaults (see benchmarks.py).
+    """
+    cat_bm = get_category_benchmarks(brand.category if brand else None)
+    tier_bm = get_tier_benchmarks(brand.primary_market_tier if brand else None)
+
     alerts: list[Alert] = []
 
-    alerts.extend(_shopify_alerts(snapshot))
+    alerts.extend(_shopify_alerts(snapshot, cat_bm, tier_bm))
     alerts.extend(_campaign_fatigue_alerts(snapshot))
     alerts.extend(_budget_reallocation_alerts(snapshot))
     alerts.extend(_low_quality_keyword_alerts(snapshot))
-    alerts.extend(_rto_alerts(snapshot, metrics))
-    alerts.extend(_cod_rto_alerts(snapshot))
+    alerts.extend(_rto_alerts(snapshot, metrics, tier_bm))
+    alerts.extend(_cod_rto_alerts(snapshot, tier_bm))
     alerts.extend(_pincode_rto_alerts(snapshot))
     alerts.extend(_underperforming_courier_alerts(metrics))
     alerts.extend(_oos_advertised_alerts(snapshot))
-    alerts.extend(_margin_alerts(metrics))
+    alerts.extend(_margin_alerts(metrics, cat_bm))
     alerts.extend(_festival_alerts())
     alerts.extend(_seasonal_alerts())
     alerts.extend(_qcommerce_alerts(snapshot))
@@ -83,7 +109,11 @@ def generate_alerts(snapshot: UnifiedSnapshot, metrics: DerivedMetrics) -> list[
 # ─── Shopify Alerts ──────────────────────────────────────────────────────────
 
 
-def _shopify_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
+def _shopify_alerts(
+    snapshot: UnifiedSnapshot,
+    cat_bm: dict,
+    tier_bm: dict,
+) -> list[Alert]:
     """Shopify-specific alerts: COD ratio, return rate, revenue decline, repeat rate."""
     alerts = []
     if not snapshot.shopify:
@@ -91,32 +121,36 @@ def _shopify_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
 
     o = snapshot.shopify.order_summary
 
-    # High COD ratio
+    # High COD ratio — threshold depends on market tier
+    # (Tier-3 markets legitimately sit at 75-85% COD; flagging there is noise.)
     cod_pct = 100 - o.prepaid_pct
-    if cod_pct > 70 and o.total_orders > 50:
+    cod_threshold = tier_bm["cod_pct_warning"]
+    if cod_pct > cod_threshold and o.total_orders > 50:
         alerts.append(Alert(
             severity="warning",
             category="margin",
-            title=f"COD ratio too high: {cod_pct:.0f}% of orders",
-            detail=f"{o.cod_orders} COD orders vs {o.prepaid_orders} prepaid. "
+            title=f"COD ratio above tier baseline: {cod_pct:.0f}% of orders",
+            detail=f"{o.cod_orders} COD orders vs {o.prepaid_orders} prepaid "
+                   f"(warning threshold for this market tier: {cod_threshold}%). "
                    f"COD = higher RTO, slower cash flow, extra costs.",
             action="Add ₹50-100 prepaid discount. Show 'Faster Delivery' for prepaid. "
-                   "Add UPI/GPay as payment option if missing. Target 50%+ prepaid.",
+                   "Add UPI/GPay as payment option if missing. Push prepaid mix up.",
         ))
 
-    # High return rate
-    if o.return_rate > 15 and o.total_orders > 30:
+    # High return rate — threshold depends on category (fashion ~25% baseline, FMCG ~8%)
+    return_threshold = cat_bm["return_rate_warning"]
+    if o.return_rate > return_threshold and o.total_orders > 30:
         alerts.append(Alert(
             severity="warning",
             category="rto",
-            title=f"Shopify return rate high: {o.return_rate:.1f}%",
+            title=f"Shopify return rate above category baseline: {o.return_rate:.1f}%",
             detail=f"{o.returned_orders} returns out of {o.total_orders} orders. "
-                   f"Above 15% is a margin killer.",
+                   f"Category baseline flags anything above {return_threshold}%.",
             action="Check top-returned SKUs for sizing/quality issues. "
                    "Add better product photos and size guides. Consider QC audit.",
         ))
 
-    # Revenue decline
+    # Revenue decline — universal (not category-dependent)
     if o.revenue_growth_pct is not None and o.revenue_growth_pct < -15:
         alerts.append(Alert(
             severity="critical",
@@ -128,31 +162,34 @@ def _shopify_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
                    "(4) Seasonal dip? Investigate top revenue SKUs first.",
         ))
 
-    # Low repeat rate
+    # Low repeat rate — category-dependent
+    # (electronics legitimately sit at <10% repeat; supplements expect >30%)
     cs = snapshot.shopify.customer_summary
-    if cs and cs.repeat_rate < 15 and cs.total_customers > 50:
+    repeat_floor = cat_bm["repeat_rate_floor"]
+    if cs and cs.repeat_rate < repeat_floor and cs.total_customers > 50:
         alerts.append(Alert(
             severity="info",
             category="margin",
-            title=f"Low repeat customer rate: {cs.repeat_rate:.1f}%",
+            title=f"Repeat rate below category baseline: {cs.repeat_rate:.1f}%",
             detail=f"Only {cs.returning_customers} of {cs.total_customers} customers ordered again. "
-                   f"You're over-relying on new customer acquisition.",
+                   f"Category baseline is {repeat_floor}%+ — you're over-relying on new acquisition.",
             action="Set up post-purchase WhatsApp/email flows. Launch a loyalty program. "
                    "Create subscription/auto-replenish for consumable SKUs.",
         ))
 
-    # High-COD cities
+    # High-COD cities — threshold tier-aware
+    high_cod_pct = tier_bm["high_cod_city_pct"]
     if snapshot.shopify.city_breakdown:
         high_cod_cities = [
             c for c in snapshot.shopify.city_breakdown
-            if c.cod_pct > 80 and c.orders > 20
+            if c.cod_pct > high_cod_pct and c.orders > 20
         ]
         if high_cod_cities:
             city_names = ", ".join(c.city for c in high_cod_cities[:3])
             alerts.append(Alert(
                 severity="info",
                 category="rto",
-                title=f"{len(high_cod_cities)} cities with >80% COD",
+                title=f"{len(high_cod_cities)} cities with >{high_cod_pct:.0f}% COD",
                 detail=f"High COD cities: {city_names}. These are RTO risk zones.",
                 action="Consider partial prepaid or disable COD for these cities. "
                        "Cross-check with logistics RTO data for these pincodes.",
@@ -227,30 +264,42 @@ def _low_quality_keyword_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
 # ─── RTO / Logistics Alerts ──────────────────────────────────────────────────
 
 
-def _rto_alerts(snapshot: UnifiedSnapshot, metrics: DerivedMetrics) -> list[Alert]:
-    """Flag overall high RTO rates."""
+def _rto_alerts(
+    snapshot: UnifiedSnapshot,
+    metrics: DerivedMetrics,
+    tier_bm: dict,
+) -> list[Alert]:
+    """Flag overall high RTO rates (tier-aware — Tier-3 tolerates higher baseline)."""
     alerts = []
     if not snapshot.logistics:
         return alerts
 
-    rto_rate = snapshot.logistics.overall_rto_rate
+    # Min-sample gate: account-level rate is noise below 50 shipments.
+    if snapshot.logistics.total_shipments < 50:
+        return alerts
 
-    if rto_rate > 25:
+    rto_rate = snapshot.logistics.overall_rto_rate
+    critical_threshold = tier_bm["rto_rate_critical"]
+    warning_threshold = tier_bm["rto_rate_warning"]
+
+    if rto_rate > critical_threshold:
         alerts.append(Alert(
             severity="critical",
             category="rto",
-            title=f"RTO rate critically high: {rto_rate:.1f}%",
-            detail=f"{snapshot.logistics.total_rto} out of {snapshot.logistics.total_shipments} shipments returned. "
+            title=f"RTO rate critically high for this market tier: {rto_rate:.1f}%",
+            detail=f"{snapshot.logistics.total_rto} out of {snapshot.logistics.total_shipments} shipments returned "
+                   f"(critical threshold for this tier: {critical_threshold}%). "
                    f"Estimated loss: ₹{metrics.rto_loss:,.0f}.",
             action="Immediate: Enable address verification, disable COD for Tier 3 pincodes. "
                    "Add prepaid discount (₹50 off) to push prepaid adoption.",
         ))
-    elif rto_rate > 15:
+    elif rto_rate > warning_threshold:
         alerts.append(Alert(
             severity="warning",
             category="rto",
-            title=f"RTO rate above healthy range: {rto_rate:.1f}%",
-            detail=f"{snapshot.logistics.total_rto} RTOs costing ₹{metrics.rto_loss:,.0f} in wasted shipping.",
+            title=f"RTO rate above healthy range for this market tier: {rto_rate:.1f}%",
+            detail=f"{snapshot.logistics.total_rto} RTOs costing ₹{metrics.rto_loss:,.0f} in wasted shipping "
+                   f"(warning threshold for this tier: {warning_threshold}%).",
             action="Introduce IVR/WhatsApp order confirmation for COD orders. "
                    "Consider partial prepaid (pay ₹99 now, rest on delivery).",
         ))
@@ -258,21 +307,30 @@ def _rto_alerts(snapshot: UnifiedSnapshot, metrics: DerivedMetrics) -> list[Aler
     return alerts
 
 
-def _cod_rto_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
-    """Flag if COD RTO is significantly worse than prepaid."""
+def _cod_rto_alerts(snapshot: UnifiedSnapshot, tier_bm: dict) -> list[Alert]:
+    """Flag if COD RTO is significantly worse than prepaid (tier-aware threshold)."""
     alerts = []
     if not snapshot.logistics:
         return alerts
 
+    # Min-sample gate: COD rate is noise below 30 COD shipments.
+    total_cod_shipments = sum(
+        p.cod_shipments for p in snapshot.logistics.provider_breakdown
+    )
+    if total_cod_shipments < 30:
+        return alerts
+
     cod_rto = snapshot.logistics.cod_rto_rate
     prepaid_rto = snapshot.logistics.prepaid_rto_rate
+    threshold = tier_bm["cod_rto_rate_critical"]
 
-    if cod_rto > 25:
+    if cod_rto > threshold:
         alerts.append(Alert(
             severity="critical",
             category="rto",
-            title=f"COD RTO rate: {cod_rto:.1f}% — profitability killer",
-            detail=f"COD RTO {cod_rto:.1f}% vs prepaid RTO {prepaid_rto:.1f}%. "
+            title=f"COD RTO above tier threshold: {cod_rto:.1f}% — profitability killer",
+            detail=f"COD RTO {cod_rto:.1f}% vs prepaid RTO {prepaid_rto:.1f}% "
+                   f"(critical threshold for this tier: {threshold}%). "
                    f"COD is {cod_rto/max(prepaid_rto, 0.1):.1f}x worse.",
             action="Push prepaid hard: ₹50-100 discount on prepaid, show 'Faster Delivery' badge. "
                    "Disable COD for orders above ₹2000 or for pincodes with >30% RTO.",
@@ -387,28 +445,36 @@ def _oos_advertised_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
 # ─── Margin Alerts ───────────────────────────────────────────────────────────
 
 
-def _margin_alerts(metrics: DerivedMetrics) -> list[Alert]:
-    """Flag margin erosion from ROAS/TACoS/RTO combination."""
+def _margin_alerts(metrics: DerivedMetrics, cat_bm: dict) -> list[Alert]:
+    """Flag margin erosion from ROAS/TACoS/RTO combination (category-aware)."""
     alerts = []
 
-    if metrics.true_roas is not None and metrics.true_roas < 2.0 and metrics.total_ad_spend > 0:
+    roas_floor = cat_bm["roas_after_rto_floor"]
+    if (
+        metrics.roas_after_rto is not None
+        and metrics.roas_after_rto < roas_floor
+        and metrics.total_ad_spend > 0
+    ):
         alerts.append(Alert(
             severity="critical",
             category="margin",
-            title=f"True ROAS below 2.0: {metrics.true_roas}",
-            detail=f"After accounting for ₹{metrics.rto_loss:,.0f} in RTO losses, your effective ROAS is {metrics.true_roas}. "
-                   f"You're likely losing money on every ad rupee.",
-            action="Cut underperforming campaigns immediately. Focus spend on ROAS >3 campaigns only. "
-                   "Fix RTO before scaling ad spend.",
+            title=f"ROAS after RTO below category floor ({roas_floor}): {metrics.roas_after_rto}",
+            detail=f"After accounting for ₹{metrics.rto_loss:,.0f} in RTO shipping losses, "
+                   f"ROAS is {metrics.roas_after_rto} (category floor: {roas_floor}). "
+                   f"This is BEFORE COGS, payment fees, and coupons — real contribution "
+                   f"ROAS is materially lower. You're very likely losing money on each ad rupee.",
+            action=f"Cut underperforming campaigns immediately. Focus spend on campaigns "
+                   f"above {roas_floor * 1.5:.1f} ROAS only. Fix RTO before scaling ad spend.",
         ))
 
-    if metrics.blended_tacos is not None and metrics.blended_tacos > 15:
+    tacos_max = cat_bm["tacos_max"]
+    if metrics.blended_tacos is not None and metrics.blended_tacos > tacos_max:
         alerts.append(Alert(
             severity="warning",
             category="margin",
-            title=f"TACoS too high: {metrics.blended_tacos:.1f}%",
-            detail=f"Total ad spend ₹{metrics.total_ad_spend:,.0f} is {metrics.blended_tacos:.1f}% of ₹{metrics.total_revenue:,.0f} revenue. "
-                   f"Healthy TACoS is 8-12%.",
+            title=f"TACoS above category ceiling ({tacos_max}%): {metrics.blended_tacos:.1f}%",
+            detail=f"Total ad spend ₹{metrics.total_ad_spend:,.0f} is {metrics.blended_tacos:.1f}% of "
+                   f"₹{metrics.total_revenue:,.0f} revenue. Category ceiling is {tacos_max}%.",
             action="Reduce ad dependency: invest in SEO, email marketing, WhatsApp retention. "
                    "Optimize campaigns to improve efficiency before adding more budget.",
         ))
@@ -512,24 +578,26 @@ def _qcommerce_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
                 action="Increase stock at low-performing dark stores. Check which cities have lowest fill rates.",
             ))
 
-        # High return rate for q-commerce
-        if snapshot.blinkit.return_rate > 10:
+        # High return rate for q-commerce.
+        # Baseline for Blinkit/Zepto is typically 1–3%; >5% is a real signal.
+        if snapshot.blinkit.return_rate > 5:
             alerts.append(Alert(
                 severity="warning",
                 category="qcommerce",
-                title=f"Blinkit return rate high: {snapshot.blinkit.return_rate:.1f}%",
-                detail="Q-commerce return rate above 10% is unusual. May indicate product quality or "
+                title=f"Blinkit return rate elevated: {snapshot.blinkit.return_rate:.1f}%",
+                detail="Q-commerce baseline is 1–3%. Above 5% usually indicates product quality or "
                        "packaging issues in transit.",
                 action="Check top returned products. Review packaging for dark store handling.",
             ))
 
     if snapshot.zepto:
-        if snapshot.zepto.return_rate > 10:
+        if snapshot.zepto.return_rate > 5:
             alerts.append(Alert(
                 severity="warning",
                 category="qcommerce",
-                title=f"Zepto return rate high: {snapshot.zepto.return_rate:.1f}%",
-                detail="Returns above 10% on Zepto eat into already-thin q-commerce margins.",
+                title=f"Zepto return rate elevated: {snapshot.zepto.return_rate:.1f}%",
+                detail=f"Q-commerce baseline is 1–3%. Zepto's {snapshot.zepto.return_rate:.1f}% "
+                       "is eating into already-thin q-commerce margins.",
                 action="Investigate top returned SKUs. Consider removing problematic products from Zepto catalog.",
             ))
 

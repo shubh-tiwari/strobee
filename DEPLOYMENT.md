@@ -86,8 +86,11 @@ Click on your backend service (the one from GitHub), then:
   ```
 - Start Command:
   ```
-  poetry run uvicorn service.app:app --host 0.0.0.0 --port $PORT
+  poetry run alembic upgrade head && poetry run uvicorn service.app:app --host 0.0.0.0 --port $PORT
   ```
+  > The `alembic upgrade head` step applies any pending schema migrations
+  > **before** the app starts. Without it, new code that depends on new columns
+  > will crash against the old schema on boot.
 
 **Variables tab — add these:**
 
@@ -381,12 +384,37 @@ Check logs. Common issues:
 - Check CORS in `service/app.py` → must include the Vercel/custom domain
 - Check Railway networking → must have a public domain enabled
 
-### Database tables not created
+### Database tables not created / "relation does not exist"
 
-Tables are auto-created on backend startup via `Base.metadata.create_all`.
-If you see "relation does not exist" errors:
-1. Check Railway logs for startup errors
-2. Verify `DATABASE_URL` format includes `+asyncpg`
+Schema is managed by **Alembic** (not `create_all` anymore). On each deploy,
+Railway's start command runs `alembic upgrade head` before the app boots.
+
+If tables are missing:
+1. Check Railway logs for the migration output — look for `Running upgrade ... -> ...`.
+2. Verify the Start Command includes `alembic upgrade head && ...` (see Step 3b above).
+3. Verify `DATABASE_URL` format includes `+asyncpg`.
+4. For a fresh DB, `alembic upgrade head` runs the full baseline from scratch.
+
+### One-time Alembic bootstrap (when migrating an existing DB onto Alembic)
+
+If your production DB already has tables (created by the old `create_all` path)
+**before** Alembic was introduced, you need to tell Alembic "these tables exist,
+don't try to re-create them" by stamping it to the **baseline** revision (NOT
+`head` — `head` moves forward as new migrations land, and stamping to `head`
+would skip pending migrations):
+
+```bash
+# Run once from Railway shell (or local with prod DATABASE_URL)
+poetry run alembic stamp c6101a170b7e
+```
+
+`c6101a170b7e` is the baseline revision. This inserts a row in the
+`alembic_version` table marking the DB as being at the baseline. The next
+`alembic upgrade head` will then apply every migration added after it
+(e.g. the brand-segmentation columns).
+
+**This is a one-time step — do it BEFORE your first deploy that includes Alembic.**
+After that, the Start Command handles everything.
 
 ### Emails going to spam
 

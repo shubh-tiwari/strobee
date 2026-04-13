@@ -35,13 +35,30 @@ export interface ConnectResponse {
   note?: string;
 }
 
+// ─── Brand profile ───────────────────────────────────────────────────────────
+
+export type BrandCategory =
+  | "skincare" | "fashion" | "fmcg" | "electronics"
+  | "wellness" | "supplements" | "home" | "other";
+
+export type MarketTier = "metro" | "tier2" | "tier3" | "mixed";
+
+export interface BrandProfile {
+  name: string;
+  email: string;
+  category: BrandCategory | null;
+  gross_margin_pct: number | null;
+  primary_market_tier: MarketTier | null;
+  profile_complete: boolean;
+}
+
 // ─── Metrics ─────────────────────────────────────────────────────────────────
 
 export interface DerivedMetrics {
   total_ad_spend: number;
   total_revenue: number;
   total_orders: number;
-  true_roas: number | null;
+  roas_after_rto: number | null;
   true_cac: number | null;
   blended_tacos: number | null;
   rto_loss: number;

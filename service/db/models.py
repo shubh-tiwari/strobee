@@ -34,6 +34,18 @@ class Brand(Base):
     report_frequency: Mapped[str] = mapped_column(String(20), default="weekly")
     report_emails: Mapped[list | None] = mapped_column(JSONB, nullable=True, default=list)
 
+    # Brand segmentation — used by recommendations.py to pick category-appropriate
+    # thresholds (CAC bands, ROAS floors, COD norms) and filter festival alerts
+    # to relevant verticals. All nullable so pre-segmentation brands keep working.
+    # Valid category values: skincare | fashion | fmcg | electronics | wellness
+    #                        | supplements | home | other
+    category: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    # 0–100 integer percentage. NULL = unknown; when set, unlocks contribution ROAS
+    # (Batch 4) as the primary profitability metric.
+    gross_margin_pct: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    # metro | tier2 | tier3 | mixed. Shapes COD / RTO threshold expectations.
+    primary_market_tier: Mapped[str | None] = mapped_column(String(20), nullable=True)
+
     integrations = relationship("Integration", back_populates="brand", lazy="selectin")
     conversations = relationship("ConversationDB", back_populates="brand")
 

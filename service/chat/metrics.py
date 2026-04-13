@@ -9,6 +9,7 @@ from service.chat.models import (
     CityProfitability,
     ProviderScore,
 )
+from service.chat.cities import canonical_city
 
 
 def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
@@ -27,15 +28,13 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         + flipkart_ad_spend + zepto_ad_spend + blinkit_ad_spend
     )
 
-    # ── Aggregate revenue across all platforms ───────────────────────────
-    # Shopify is the primary D2C revenue source — use net_revenue (after refunds)
+    # ── Aggregate revenue across CHANNEL-DISTINCT platforms ──────────────
+    # Meta/Google report *attributed* revenue for orders that ultimately land on
+    # Shopify (or Amazon/Flipkart for marketplace ads). Adding them to total_revenue
+    # double-counts. Only sum sources that represent independent sales channels.
     revenues = []
     if snapshot.shopify:
         revenues.append(snapshot.shopify.order_summary.net_revenue)
-    if snapshot.meta:
-        revenues.append(snapshot.meta.total_purchase_value)
-    if snapshot.google:
-        revenues.append(snapshot.google.total_conversions_value)
     if snapshot.amazon:
         revenues.append(snapshot.amazon.order_summary.total_revenue)
     if snapshot.flipkart:
@@ -46,7 +45,11 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         revenues.append(snapshot.blinkit.total_revenue)
     total_revenue = sum(revenues)
 
-    # ── Aggregate orders ─────────────────────────────────────────────────
+    # ── Meta / Google attributed revenue (kept separate, not summed in) ──
+    meta_attributed_revenue = snapshot.meta.total_purchase_value if snapshot.meta else 0
+    google_attributed_revenue = snapshot.google.total_conversions_value if snapshot.google else 0
+
+    # ── Aggregate orders across CHANNEL-DISTINCT platforms ───────────────
     orders = []
     if snapshot.shopify:
         orders.append(snapshot.shopify.order_summary.total_orders)
@@ -58,12 +61,19 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         orders.append(snapshot.zepto.total_orders)
     if snapshot.blinkit:
         orders.append(snapshot.blinkit.total_orders)
-    # Meta/Google report conversions, not orders
-    if snapshot.meta:
-        orders.append(snapshot.meta.total_purchases)
-    if snapshot.google:
-        orders.append(int(snapshot.google.total_conversions))
     total_orders = sum(orders)
+
+    # Meta/Google attributed orders (subset of Shopify — NOT added to total_orders)
+    meta_attributed_orders = snapshot.meta.total_purchases if snapshot.meta else 0
+    google_attributed_orders = int(snapshot.google.total_conversions) if snapshot.google else 0
+
+    # ── Sanity check: Meta attributing more revenue than Shopify recorded? ─
+    # Ignore when Shopify isn't connected — nothing to compare against.
+    meta_over_attribution = False
+    if snapshot.shopify and snapshot.meta:
+        shop_rev = snapshot.shopify.order_summary.net_revenue
+        if shop_rev > 0 and meta_attributed_revenue > shop_rev * 1.2:
+            meta_over_attribution = True
 
     # ── RTO loss calculation ─────────────────────────────────────────────
     rto_loss = 0.0
@@ -74,10 +84,13 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         rto_loss = snapshot.logistics.total_rto * avg_ship * 2
         total_shipping_cost = snapshot.logistics.total_shipping_cost
 
-    # ── True ROAS (after RTO losses) ─────────────────────────────────────
-    true_roas = None
+    # ── ROAS after RTO shipping loss ─────────────────────────────────────
+    # Note: not contribution-margin ROAS. Does not account for COGS, payment fees,
+    # coupons, or post-delivery returns. See Batch 4 (contribution_roas) for the
+    # profitability-grade number.
+    roas_after_rto = None
     if total_ad_spend > 0:
-        true_roas = round((total_revenue - rto_loss) / total_ad_spend, 2)
+        roas_after_rto = round((total_revenue - rto_loss) / total_ad_spend, 2)
 
     # ── True CAC (including logistics) ───────────────────────────────────
     true_cac = None
@@ -113,7 +126,7 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         total_ad_spend=round(total_ad_spend, 2),
         total_revenue=round(total_revenue, 2),
         total_orders=total_orders,
-        true_roas=true_roas,
+        roas_after_rto=roas_after_rto,
         true_cac=true_cac,
         blended_tacos=blended_tacos,
         rto_loss=round(rto_loss, 2),
@@ -126,6 +139,11 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         flipkart_ad_spend=round(flipkart_ad_spend, 2),
         zepto_ad_spend=round(zepto_ad_spend, 2),
         blinkit_ad_spend=round(blinkit_ad_spend, 2),
+        meta_attributed_revenue=round(meta_attributed_revenue, 2),
+        meta_attributed_orders=meta_attributed_orders,
+        google_attributed_revenue=round(google_attributed_revenue, 2),
+        google_attributed_orders=google_attributed_orders,
+        meta_over_attribution_warning=meta_over_attribution,
     )
 
 
@@ -136,7 +154,10 @@ def _compute_provider_scores(snapshot: UnifiedSnapshot) -> list[ProviderScore]:
 
     scores = []
     for p in snapshot.logistics.provider_breakdown:
-        if p.total_shipments == 0:
+        # Min-sample gate: per-provider scoring is noise below 20 shipments.
+        # Scoring only gates here — downstream _underperforming_courier_alerts
+        # iterates metrics.provider_efficiency so it inherits the filter for free.
+        if p.total_shipments < 20:
             continue
 
         # Speed score: 2 days = 100, each extra day loses 20 points
@@ -179,35 +200,41 @@ def _compute_city_profitability(snapshot: UnifiedSnapshot) -> list[CityProfitabi
     if not snapshot.logistics:
         return []
 
-    # Build RTO rate lookup from logistics city breakdown
+    # Build RTO rate lookup from logistics city breakdown.
+    # canonical_city() resolves aliases (Bengaluru→Bangalore, Bombay→Mumbai, etc.)
+    # so cross-platform city joins don't silently split into separate rows.
     rto_by_city: dict[str, float] = {}
     for c in snapshot.logistics.city_breakdown:
-        rto_by_city[c.city.lower().strip()] = c.rto_rate
+        key = canonical_city(c.city)
+        if key:
+            rto_by_city[key] = c.rto_rate
 
     # Collect city revenue from all platforms that report it
     city_revenue: dict[str, float] = {}
 
     if snapshot.shopify:
         for c in snapshot.shopify.city_breakdown:
-            city = c.city.lower().strip()
+            city = canonical_city(c.city)
             if city:
                 city_revenue[city] = city_revenue.get(city, 0) + c.revenue
 
     if snapshot.flipkart:
         for c in snapshot.flipkart.order_summary.top_cities:
-            city = str(c.get("city", "")).lower().strip()
+            city = canonical_city(str(c.get("city", "")))
             if city:
                 city_revenue[city] = city_revenue.get(city, 0) + float(c.get("revenue", 0))
 
     if snapshot.zepto:
         for c in snapshot.zepto.city_breakdown:
-            city = c.city.lower().strip()
-            city_revenue[city] = city_revenue.get(city, 0) + c.revenue
+            city = canonical_city(c.city)
+            if city:
+                city_revenue[city] = city_revenue.get(city, 0) + c.revenue
 
     if snapshot.blinkit:
         for c in snapshot.blinkit.city_breakdown:
-            city = c.city.lower().strip()
-            city_revenue[city] = city_revenue.get(city, 0) + c.revenue
+            city = canonical_city(c.city)
+            if city:
+                city_revenue[city] = city_revenue.get(city, 0) + c.revenue
 
     # Compute profitability per city
     avg_ship = snapshot.logistics.avg_shipping_cost if snapshot.logistics else 70

@@ -90,7 +90,7 @@ def _build_metric_cards(metrics: dict, wow: dict = None) -> str:
         ("Revenue", f"₹{metrics.get('total_revenue', 0):,.0f}", "#059669", wow.get("revenue")),
         ("Ad Spend", f"₹{metrics.get('total_ad_spend', 0):,.0f}", "#2563eb", wow.get("ad_spend")),
         ("Orders", f"{metrics.get('total_orders', 0):,}", "#7c3aed", wow.get("orders")),
-        ("True ROAS", f"{metrics.get('true_roas', 0):.2f}" if metrics.get('true_roas') else "N/A", "#dc2626" if (metrics.get('true_roas') or 3) < 2 else "#059669", wow.get("true_roas")),
+        ("ROAS (after RTO)", f"{metrics.get('roas_after_rto', 0):.2f}" if metrics.get('roas_after_rto') else "N/A", "#dc2626" if (metrics.get('roas_after_rto') or 3) < 2 else "#059669", wow.get("roas_after_rto")),
         ("True CAC", f"₹{metrics.get('true_cac', 0):,.0f}" if metrics.get('true_cac') else "N/A", "#ea580c", wow.get("true_cac")),
         ("RTO Loss", f"₹{metrics.get('rto_loss', 0):,.0f}", "#dc2626" if metrics.get('rto_loss', 0) > 0 else "#6b7280", wow.get("rto_loss")),
     ]

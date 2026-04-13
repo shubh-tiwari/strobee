@@ -9,6 +9,7 @@ import CampaignCard from "@/components/CampaignCard";
 import ProviderRow from "@/components/ProviderRow";
 import CityRow from "@/components/CityRow";
 import PlatformTabs from "@/components/PlatformTabs";
+import BrandProfileBanner from "@/components/BrandProfileBanner";
 
 const TABS = ["Overview", "Shopify", "Meta Ads", "Google Ads", "Amazon", "Flipkart", "Q-Commerce", "Logistics"];
 
@@ -31,6 +32,7 @@ export default function DashboardPage() {
 
   return (
     <div className="h-full overflow-y-auto bg-slate-100">
+      <BrandProfileBanner />
       {/* Top metrics */}
       <div className="bg-white border-b border-slate-200 px-6 py-4">
         <div className="flex items-center justify-between mb-3">
@@ -46,8 +48,8 @@ export default function DashboardPage() {
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           <MetricCard label="Revenue" value={formatINR(metrics.total_revenue)} />
-          <MetricCard label="True ROAS" value={metrics.true_roas?.toFixed(2) || "—"}
-            positive={metrics.true_roas ? metrics.true_roas >= 2 : undefined} />
+          <MetricCard label="ROAS (after RTO)" value={metrics.roas_after_rto?.toFixed(2) || "—"}
+            positive={metrics.roas_after_rto ? metrics.roas_after_rto >= 2 : undefined} />
           <MetricCard label="True CAC" value={metrics.true_cac ? formatINR(metrics.true_cac) : "—"} />
           <MetricCard label="TACoS" value={formatPct(metrics.blended_tacos)}
             positive={metrics.blended_tacos ? metrics.blended_tacos <= 12 : undefined} />

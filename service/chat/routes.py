@@ -73,10 +73,13 @@ async def chat(
         if alerts:
             yield f"data: {json.dumps({'type': 'alerts', 'count': len(alerts), 'critical': sum(1 for a in alerts if a.severity == 'critical')})}\n\n"
 
-        # 3. Try common question cache
+        # 3. Try common question cache (brand passed for category-aware thresholds)
         question_category = classify_question(req.message)
         if question_category:
-            cached_answer = generate_cached_answer(question_category, metrics, alerts, snapshot)
+            cached_brand = await get_brand_by_id(db, brand_id)
+            cached_answer = generate_cached_answer(
+                question_category, metrics, alerts, snapshot, brand=cached_brand
+            )
             if cached_answer:
                 yield f"data: {json.dumps({'type': 'model', 'model': 'cache'})}\n\n"
                 yield f"data: {json.dumps({'type': 'text', 'content': cached_answer})}\n\n"
@@ -96,8 +99,9 @@ async def chat(
         model = pick_model(req.message, brand.plan or "free", settings)
         yield f"data: {json.dumps({'type': 'model', 'model': model})}\n\n"
 
-        # 5. Build system prompt
-        system_prompt = build_system_prompt(snapshot, metrics, alerts)
+        # 5. Build system prompt (brand threaded through for category/tier-aware reasoning)
+        prompt_brand = await get_brand_by_id(db, brand_id)
+        system_prompt = build_system_prompt(snapshot, metrics, alerts, brand=prompt_brand)
 
         # Prepare messages for Anthropic
         history = []
@@ -151,10 +155,11 @@ async def _get_snapshot_and_metrics(
         except Exception:
             pass  # Fall through to live computation
 
-    # Live computation
+    # Live computation — pass brand for category/tier-aware alert thresholds.
+    brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, days, db)
     metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics)
+    alerts = generate_alerts(snapshot, metrics, brand=brand)
     return snapshot, metrics, alerts
 
 
@@ -171,9 +176,10 @@ async def get_brand_snapshot(
     Get the full computed snapshot: raw platform data + derived metrics + alerts.
     Useful for debugging the prompt or building frontend dashboards.
     """
+    brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, days, db)
     metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics)
+    alerts = generate_alerts(snapshot, metrics, brand=brand)
     return BrandSnapshot(snapshot=snapshot, metrics=metrics, alerts=alerts)
 
 

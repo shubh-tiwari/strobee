@@ -15,6 +15,7 @@ from service.config import get_settings
 from service.chat.aggregator import fetch_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
+from service.db.crud import get_brand_by_id
 from service.reports.template import render_report_html
 
 logger = logging.getLogger("strobee.reports")
@@ -32,10 +33,11 @@ async def generate_weekly_report(
 
     Returns: {"report_data": dict, "summary": str, "html": str}
     """
-    # 1-3. Reuse existing pipeline
+    # 1-3. Reuse existing pipeline (brand passed for category/tier-aware thresholds).
+    brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, 7, db)
     metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics)
+    alerts = generate_alerts(snapshot, metrics, brand=brand)
 
     # 4. Compute week-over-week changes
     wow = _compute_wow(metrics, prev_metrics) if prev_metrics else None
@@ -74,7 +76,7 @@ def _compute_wow(current, prev: dict) -> dict:
         ("total_revenue", "revenue"),
         ("total_ad_spend", "ad_spend"),
         ("total_orders", "orders"),
-        ("true_roas", "true_roas"),
+        ("roas_after_rto", "roas_after_rto"),
         ("true_cac", "true_cac"),
         ("blended_tacos", "tacos"),
         ("rto_loss", "rto_loss"),
@@ -128,7 +130,7 @@ If something declined, diagnose why and suggest fixes. Reference last week's num
 Key Numbers This Week:
 - Revenue: ₹{metrics.total_revenue:,.0f}
 - Ad Spend: ₹{metrics.total_ad_spend:,.0f}
-- True ROAS (after RTO): {metrics.true_roas if metrics.true_roas else 'N/A'}
+- ROAS after RTO shipping loss: {metrics.roas_after_rto if metrics.roas_after_rto else 'N/A'} (NOT contribution-margin ROAS)
 - True CAC (incl logistics): {f'₹{metrics.true_cac:,.0f}' if metrics.true_cac else 'N/A'}
 - TACoS: {f'{metrics.blended_tacos:.1f}%' if metrics.blended_tacos else 'N/A'}
 - RTO Loss: ₹{metrics.rto_loss:,.0f}
@@ -171,8 +173,8 @@ def _fallback_summary(metrics, critical_alerts: list, wow: Optional[dict] = None
 
     if metrics.total_ad_spend > 0:
         parts.append(f"Ad spend: ₹{metrics.total_ad_spend:,.0f}.")
-    if metrics.true_roas is not None:
-        parts.append(f"True ROAS: {metrics.true_roas:.2f}.")
+    if metrics.roas_after_rto is not None:
+        parts.append(f"ROAS after RTO: {metrics.roas_after_rto:.2f}.")
     if metrics.rto_loss > 0:
         parts.append(f"RTO loss: ₹{metrics.rto_loss:,.0f}.")
 

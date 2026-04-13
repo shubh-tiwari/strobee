@@ -1,4 +1,4 @@
-# CLAUDE.md — Strobee
+# CLAUDE.md — Strobedash
 
 This file tells Claude everything it needs to know to work on this project.
 Drop this in the root of your repo. Claude will read it at the start of every session.
@@ -7,10 +7,11 @@ Drop this in the root of your repo. Claude will read it at the start of every se
 
 ## What This Product Is
 
-An **AI-native growth advisor for Indian D2C brands** — think of it as a
-co-founder who has read every metric across Shopify, Meta Ads, Google Ads,
-Shiprocket, Blinkit, and Zepto, and answers questions in plain English (or
-Hinglish) like a sharp operator, not a dashboard.
+**Strobedash** is the umbrella platform. **Strobee** is the first product
+inside it — an **AI-native growth advisor for Indian D2C brands** — think of
+it as a co-founder who has read every metric across Shopify, Meta Ads, Google
+Ads, Shiprocket, Blinkit, and Zepto, and answers questions in plain English
+(or Hinglish) like a sharp operator, not a dashboard.
 
 The core insight: every existing tool shows data in silos. This product
 **reasons across all channels simultaneously** — e.g. "your Meta ROAS looks
@@ -240,4 +241,70 @@ GOOGLE_DEVELOPER_TOKEN=
 
 ## Current Status
 
-- A very very MVP scripts
+- Deployed to production (as of 2026-04-13) following DEPLOYMENT.md
+- Stack: Railway (backend + Postgres), Vercel (frontend), Upstash Redis (Mumbai)
+- Treat backend.js / frontend.js / schema / env changes as prod-affecting
+
+---
+
+## Roadmap — Tripwire + Suggestion Loop (planned 2026-04-13)
+
+The onboarding ask (connect Shopify + Meta + Google + Shiprocket + CSVs up front)
+is too heavy. Plan: land users via a narrow **Shopify + Meta tracking audit**
+tripwire, then upsell into Strobee Pro once trust is built. In parallel,
+structure Pro's chat as tracked suggestion cards so we can measure engagement
+(and eventually outcomes).
+
+**Delete each phase from this file once it ships — keep only active + next.**
+
+**Constraints**: solo builder, no existing merchant access as of 2026-04-13.
+Implication: serialise hard (one phase at a time), and Phase 0 is blocked on
+merchant sourcing — which is the actual first job.
+
+### 🟢 Active — Phase 0: Source merchants and validate the wedge
+
+Goal: confirm the Shopify-vs-Meta Purchase attribution gap is meaningful in
+real stores, before writing a line of audit code.
+
+**Step A — get 3 merchants on a call** (this is the hard part, not the math):
+- Indian D2C founder reach: Twitter/X DMs (active community), LinkedIn,
+  D2C Secrets / IAMAI / local D2C Slack/WhatsApp groups, Shopify app community,
+  warm intros from any investor/founder you know.
+- Cold-DM hook: "Free 20-min Meta attribution audit — I'll compute how many
+  Shopify purchases your Meta pixel is missing. No pitch, just the number."
+- Realistic conversion: ~30–50 DMs → 3 calls booked.
+
+**Step B — run the audit manually for each**:
+- Shopify orders (30d) vs Meta `purchase` events (30d).
+- Pull EMQ + dedupe health from Meta Events Manager / Ads API.
+- Compute gap % and rough ₹ under-attribution.
+
+**Step C — on each call, ask**:
+1. Did you know this gap existed?
+2. Would you pay ₹3k/mo for a tool that monitored and closed it?
+
+**Exit criterion**: ≥2 of 3 show **>15% gap** AND say they'd pay.
+If not met → stop, re-plan. Do not push through.
+
+### 🔜 Next — Phase 1: Ship the audit
+
+Only if Phase 0 passes. Free, email-gated tripwire. **Diagnose only** — Pro
+does the fixing. Scope + non-goals to be detailed when Phase 0 exits.
+
+### 🔜 Parallel — Phase 2: Suggestion cards in Pro chat
+
+Structure freeform chat into tracked cards (done / dismiss / later). Low-risk
+retention lever, independent of Phase 1. Watch for Goodhart — LLM will drift
+toward easy-to-accept suggestions; track high-value acceptance as counter.
+
+### 🔜 Deferred — Phase 3: Impact timeline
+
+Not designed yet. Revisit after Phase 2 has ≥50 accepted suggestions across
+≥10 brands. No aggregate "Strobee ROI" number — per-suggestion before/after
+on isolable levers only.
+
+### Pricing posture (revised)
+
+- **Tracking audit**: free + email gate. Volume > ₹499.
+- **Starter (₹1k)**: under review — may be cut if it muddies the funnel.
+- **Pro (₹3k/mo)**: the only real monetising tier.

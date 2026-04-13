@@ -8,7 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from service.database import get_db
 from service.auth.deps import get_current_brand
-from service.db.crud import get_active_integrations
+from service.db.crud import get_active_integrations, get_brand_by_id
 from service.chat.aggregator import fetch_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
@@ -37,9 +37,10 @@ async def get_unified(
     - Smart alerts/recommendations
     - Integration connection status
     """
+    brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, days, db)
     metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics)
+    alerts = generate_alerts(snapshot, metrics, brand=brand)
 
     integrations = await get_active_integrations(db, brand_id)
 

@@ -3,7 +3,11 @@ Common question cache — serves deterministic answers from pre-computed data
 without making an LLM call. Saves cost and improves latency.
 """
 
+from typing import Optional
+
+from service.chat.benchmarks import get_category_benchmarks
 from service.chat.models import DerivedMetrics, Alert, UnifiedSnapshot
+from service.db.models import Brand
 
 COMMON_PATTERNS = {
     "what is my roas": "roas_summary",
@@ -41,33 +45,62 @@ def generate_cached_answer(
     metrics: DerivedMetrics,
     alerts: list[Alert],
     snapshot: UnifiedSnapshot,
+    brand: Optional[Brand] = None,
 ) -> str | None:
     """Generate a deterministic answer from pre-computed data. No LLM call needed."""
 
     if category == "roas_summary":
-        if metrics.true_roas is not None:
+        if metrics.roas_after_rto is not None:
+            # Use the brand's category floor so cached answers stay consistent
+            # with the alert engine's thresholds.
+            cat_bm = get_category_benchmarks(brand.category if brand else None)
+            floor = cat_bm["roas_after_rto_floor"]
             parts = [
-                f"Your **true ROAS** (after RTO losses) is **{metrics.true_roas:.2f}**.",
+                f"Your **ROAS after RTO shipping loss** is **{metrics.roas_after_rto:.2f}**.",
                 f"Total ad spend: ₹{metrics.total_ad_spend:,.0f}.",
-                f"Total revenue: ₹{metrics.total_revenue:,.0f}.",
+                f"Channel-distinct revenue: ₹{metrics.total_revenue:,.0f}.",
             ]
             if metrics.rto_loss > 0:
-                parts.append(f"RTO loss eating into returns: ₹{metrics.rto_loss:,.0f}.")
-            if metrics.true_roas < 2.0:
-                parts.append("⚠️ This is below the healthy threshold of 2.0 — you're likely losing money on ads.")
+                parts.append(f"RTO shipping loss deducted: ₹{metrics.rto_loss:,.0f}.")
+            parts.append(
+                "Note: this is before COGS, payment fees, and coupons — real "
+                "contribution-margin ROAS will be lower."
+            )
+            if metrics.roas_after_rto < floor:
+                parts.append(
+                    f"⚠️ Below the category floor of {floor} on this metric alone "
+                    "already signals you're likely losing money on ads."
+                )
             return " ".join(parts)
         return "ROAS data isn't available yet — make sure your ad platforms are connected."
 
     if category == "revenue_summary":
         if metrics.total_revenue > 0:
-            parts = [f"Your total revenue across all platforms is **₹{metrics.total_revenue:,.0f}**."]
+            parts = [
+                f"Your total revenue across sales channels is **₹{metrics.total_revenue:,.0f}** "
+                f"(Shopify + Amazon + Flipkart + Zepto + Blinkit — channel-distinct, no double-counting)."
+            ]
             if snapshot.shopify:
                 parts.append(f"Shopify: ₹{snapshot.shopify.order_summary.total_revenue:,.0f}.")
             if snapshot.amazon:
                 parts.append(f"Amazon: ₹{snapshot.amazon.order_summary.total_revenue:,.0f}.")
             if snapshot.flipkart:
                 parts.append(f"Flipkart: ₹{snapshot.flipkart.order_summary.total_revenue:,.0f}.")
+            if snapshot.zepto:
+                parts.append(f"Zepto: ₹{snapshot.zepto.total_revenue:,.0f}.")
+            if snapshot.blinkit:
+                parts.append(f"Blinkit: ₹{snapshot.blinkit.total_revenue:,.0f}.")
             parts.append(f"Total orders: {metrics.total_orders:,}.")
+            if metrics.meta_attributed_revenue > 0 or metrics.google_attributed_revenue > 0:
+                attrib_bits = []
+                if metrics.meta_attributed_revenue > 0:
+                    attrib_bits.append(f"Meta attributes ₹{metrics.meta_attributed_revenue:,.0f}")
+                if metrics.google_attributed_revenue > 0:
+                    attrib_bits.append(f"Google attributes ₹{metrics.google_attributed_revenue:,.0f}")
+                parts.append(
+                    f"Ad attribution (subset of Shopify, not added to total): "
+                    f"{', '.join(attrib_bits)}."
+                )
             return " ".join(parts)
         return "No revenue data available yet. Connect your sales channels to see revenue."
 

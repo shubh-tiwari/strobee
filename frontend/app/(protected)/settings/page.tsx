@@ -4,10 +4,48 @@ import { apiJSON } from "@/lib/api";
 import { clearTokens } from "@/lib/auth";
 import { usePlan } from "@/lib/hooks/usePlan";
 import ConfirmDialog from "@/components/ConfirmDialog";
+import type { BrandProfile, BrandCategory, MarketTier } from "@/lib/types";
+
+// Margin bands — dropdown values are midpoints so the backend stores a usable int
+// without making founders agonise over exact figures.
+const MARGIN_OPTIONS: Array<{ label: string; value: number | "" }> = [
+  { label: "I don't know yet", value: "" },
+  { label: "Low (~15%) — commodities, discounted fashion", value: 15 },
+  { label: "Average (~28%) — most D2C", value: 28 },
+  { label: "Premium (~45%) — skincare, wellness", value: 45 },
+  { label: "High (~65%) — niche premium, D2C supplements", value: 65 },
+  { label: "Very high (~85%) — digital, extreme premium", value: 85 },
+];
+
+const CATEGORY_OPTIONS: Array<{ label: string; value: BrandCategory | "" }> = [
+  { label: "—", value: "" },
+  { label: "Skincare / Beauty", value: "skincare" },
+  { label: "Fashion / Apparel", value: "fashion" },
+  { label: "FMCG / Food", value: "fmcg" },
+  { label: "Electronics / Gadgets", value: "electronics" },
+  { label: "Wellness / Health", value: "wellness" },
+  { label: "Supplements / Nutrition", value: "supplements" },
+  { label: "Home / Lifestyle", value: "home" },
+  { label: "Other", value: "other" },
+];
+
+const TIER_OPTIONS: Array<{ label: string; value: MarketTier | "" }> = [
+  { label: "—", value: "" },
+  { label: "Metros (Mumbai/Delhi/Bangalore/etc.)", value: "metro" },
+  { label: "Tier 2 cities", value: "tier2" },
+  { label: "Tier 3 / small towns", value: "tier3" },
+  { label: "Mixed across tiers", value: "mixed" },
+];
 
 export default function SettingsPage() {
   const { plan } = usePlan();
-  const [brand, setBrand] = useState<{ name: string; email: string } | null>(null);
+
+  // Brand profile
+  const [profile, setProfile] = useState<BrandProfile | null>(null);
+  const [profileCategory, setProfileCategory] = useState<BrandCategory | "">("");
+  const [profileMargin, setProfileMargin] = useState<number | "">("");
+  const [profileTier, setProfileTier] = useState<MarketTier | "">("");
+  const [profileSaved, setProfileSaved] = useState(false);
 
   // Report settings
   const [reportEnabled, setReportEnabled] = useState(true);
@@ -29,7 +67,31 @@ export default function SettingsPage() {
       setReportFrequency(data.frequency);
       setExtraEmails((data.extra_emails || []).join(", "));
     }).catch(() => {});
+
+    // Fetch brand profile
+    apiJSON<BrandProfile>("/api/brand/profile").then((data) => {
+      setProfile(data);
+      setProfileCategory(data.category ?? "");
+      setProfileMargin(data.gross_margin_pct ?? "");
+      setProfileTier(data.primary_market_tier ?? "");
+    }).catch(() => {});
   }, []);
+
+  async function saveBrandProfile() {
+    try {
+      const updated = await apiJSON<BrandProfile>("/api/brand/profile", {
+        method: "PUT",
+        body: JSON.stringify({
+          category: profileCategory === "" ? null : profileCategory,
+          gross_margin_pct: profileMargin === "" ? null : profileMargin,
+          primary_market_tier: profileTier === "" ? null : profileTier,
+        }),
+      });
+      setProfile(updated);
+      setProfileSaved(true);
+      setTimeout(() => setProfileSaved(false), 3000);
+    } catch {}
+  }
 
   async function saveReportSettings() {
     try {
@@ -100,6 +162,83 @@ export default function SettingsPage() {
             </p>
           </div>
         )}
+
+        {/* Brand Profile */}
+        <div className="bg-white rounded-2xl border border-slate-200 p-6">
+          <div className="flex items-center justify-between mb-1">
+            <h2 className="font-bold text-sm text-slate-900">Brand Profile</h2>
+            {profile && !profile.profile_complete && (
+              <span className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5 uppercase tracking-wide">
+                Incomplete
+              </span>
+            )}
+          </div>
+          <p className="text-xs text-slate-500 mb-4">
+            We use this to tailor recommendations. A skincare brand in metros gets different
+            thresholds than an FMCG brand in Tier-3 — wrong assumptions here = noisy alerts.
+          </p>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">Category</label>
+              <select
+                value={profileCategory}
+                onChange={(e) => setProfileCategory(e.target.value as BrandCategory | "")}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-amber-500"
+              >
+                {CATEGORY_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                Gross Margin
+              </label>
+              <select
+                value={profileMargin}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setProfileMargin(v === "" ? "" : Number(v));
+                }}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-amber-500"
+              >
+                {MARGIN_OPTIONS.map((o) => (
+                  <option key={String(o.value)} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Revenue after COGS. Approximate — you can refine later.
+              </p>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-1.5">
+                Primary Market
+              </label>
+              <select
+                value={profileTier}
+                onChange={(e) => setProfileTier(e.target.value as MarketTier | "")}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-sm focus:outline-none focus:border-amber-500"
+              >
+                {TIER_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Tier 3 markets expect higher COD and RTO — we adjust thresholds accordingly.
+              </p>
+            </div>
+
+            <button
+              onClick={saveBrandProfile}
+              className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors"
+            >
+              {profileSaved ? "Saved!" : "Save Profile"}
+            </button>
+          </div>
+        </div>
 
         {/* Report Settings */}
         <div className="bg-white rounded-2xl border border-slate-200 p-6">

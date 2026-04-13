@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { useBrandProfile } from "@/lib/hooks/useBrandProfile";
 import StrobeeLogo from "./StrobeeLogo";
 
 const NAV = [
@@ -15,15 +16,24 @@ const NAV = [
 export default function Header() {
   const path = usePathname();
   const { logout } = useAuth();
+  const { profile } = useBrandProfile();
   const [menuOpen, setMenuOpen] = useState(false);
+
+  // Primary label = brand name when loaded; fall back to "Strobee" before profile
+  // arrives so the first paint isn't a weird blank. Strobee stays as secondary
+  // identity so the user sees whose tool this is without it dominating.
+  const brandName = profile?.name?.trim() || "Strobee";
+  const showStrobeeTag = brandName !== "Strobee";
 
   return (
     <header className="bg-slate-900 px-4 md:px-5 py-3 flex items-center justify-between relative">
       <div className="flex items-center gap-3">
         <StrobeeLogo size="md" />
         <div>
-          <div className="text-white font-bold text-sm">Strobee</div>
-          <div className="text-slate-500 text-[11px] hidden sm:block">The Pulse of Your Brand</div>
+          <div className="text-white font-bold text-sm">{brandName}</div>
+          <div className="text-slate-500 text-[11px] hidden sm:block">
+            {showStrobeeTag ? "Growth OS · Strobee" : "The Pulse of Your Brand"}
+          </div>
         </div>
       </div>
 

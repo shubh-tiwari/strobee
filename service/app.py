@@ -3,14 +3,15 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from service.database import engine, Base
+from service.database import engine
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: create all tables
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    # Schema is managed by Alembic — not by Base.metadata.create_all.
+    # Every deploy must run `alembic upgrade head` BEFORE the app starts.
+    # On Railway this is configured in the start command (see DEPLOYMENT.md).
+    # Locally: `poetry run alembic upgrade head`
 
     # Start background tasks
     from service.cron.sync import run_sync_loop
@@ -84,6 +85,7 @@ from service.chat.routes import router as chat_router
 from service.unified.routes import router as unified_router
 from service.billing.routes import router as billing_router
 from service.reports.routes import router as reports_router
+from service.brand.routes import router as brand_router
 
 app.include_router(integrations_router, prefix="/api/integrations", tags=["Integrations"])
 app.include_router(shopify_router, prefix="/api/shopify", tags=["Shopify"])
@@ -98,3 +100,4 @@ app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
 app.include_router(unified_router, prefix="/api/unified", tags=["Unified"])
 app.include_router(billing_router, prefix="/api/billing", tags=["Billing"])
 app.include_router(reports_router, prefix="/api", tags=["Reports"])
+app.include_router(brand_router, prefix="/api/brand", tags=["Brand"])

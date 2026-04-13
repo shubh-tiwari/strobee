@@ -72,13 +72,17 @@ class ProviderScore(BaseModel):
 
 
 class DerivedMetrics(BaseModel):
-    # Aggregated totals
+    # Aggregated totals — channel-distinct only (Shopify + Amazon + Flipkart + Zepto + Blinkit).
+    # Meta/Google report *attributed* revenue that overlaps with Shopify; do NOT add them here.
     total_ad_spend: float = 0
     total_revenue: float = 0
     total_orders: int = 0
 
     # Cross-channel
-    true_roas: Optional[float] = None
+    # ROAS after subtracting RTO shipping loss. NOT contribution-margin ROAS —
+    # does not net out COGS, payment fees, coupons, or post-delivery returns.
+    # Batch 4 adds contribution_roas which is the honest profitability metric.
+    roas_after_rto: Optional[float] = None
     true_cac: Optional[float] = None
     blended_tacos: Optional[float] = None
     rto_loss: float = 0
@@ -95,6 +99,19 @@ class DerivedMetrics(BaseModel):
     flipkart_ad_spend: float = 0
     zepto_ad_spend: float = 0
     blinkit_ad_spend: float = 0
+
+    # Per-platform attributed revenue / orders.
+    # These are NOT added into total_revenue / total_orders — they overlap with Shopify
+    # (Meta/Google drive traffic to Shopify; the same order appears in both). Kept here
+    # for per-channel ROAS display and sanity checks only.
+    meta_attributed_revenue: float = 0
+    meta_attributed_orders: int = 0
+    google_attributed_revenue: float = 0
+    google_attributed_orders: int = 0
+
+    # True if Meta's attributed revenue exceeds Shopify's net_revenue by >20% —
+    # indicates over-attribution or pixel/Shopify mismatch worth flagging.
+    meta_over_attribution_warning: bool = False
 
 
 # ─── Alerts ──────────────────────────────────────────────────────────────────

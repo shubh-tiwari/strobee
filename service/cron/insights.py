@@ -43,7 +43,7 @@ async def precompute_all_brands():
             try:
                 snapshot = await fetch_unified_snapshot(brand_id, 30, db)
                 metrics = compute_derived_metrics(snapshot)
-                alerts = generate_alerts(snapshot, metrics)
+                alerts = generate_alerts(snapshot, metrics, brand=brand)
 
                 cache_data = {
                     "snapshot": snapshot.model_dump(),
