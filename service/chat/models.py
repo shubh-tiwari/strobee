@@ -49,6 +49,11 @@ class UnifiedSnapshot(BaseModel):
     blinkit: Optional[BlinkitInsight] = None
     logistics: Optional[LogisticsInsight] = None
 
+    # Per-platform age of the underlying cached data in seconds. None = freshly
+    # fetched (or age unknown). Populated by aggregator via get_cache_age_seconds.
+    # Prompts.py renders this so Claude can caveat stale answers.
+    data_age_seconds: dict[str, Optional[int]] = {}
+
 
 # ─── Derived Metrics ─────────────────────────────────────────────────────────
 
@@ -81,8 +86,19 @@ class DerivedMetrics(BaseModel):
     # Cross-channel
     # ROAS after subtracting RTO shipping loss. NOT contribution-margin ROAS —
     # does not net out COGS, payment fees, coupons, or post-delivery returns.
-    # Batch 4 adds contribution_roas which is the honest profitability metric.
+    # Use `contribution_roas` below for the honest profitability metric.
     roas_after_rto: Optional[float] = None
+
+    # Contribution-margin ROAS. Only populated when brand.gross_margin_pct is set.
+    # Formula: ((total_revenue - rto_loss) * margin_pct/100) / total_ad_spend
+    # This is the "am I actually making money" number. <1.0 = losing on each ad rupee.
+    # Still excludes payment fees / coupons — treat as a close upper bound on true
+    # contribution ROAS, not a CFO-grade number.
+    contribution_roas: Optional[float] = None
+    # Echo the margin % we used so the prompt/frontend can explain the computation
+    # ("based on 55% margin you set in profile").
+    gross_margin_used_pct: Optional[int] = None
+
     true_cac: Optional[float] = None
     blended_tacos: Optional[float] = None
     rto_loss: float = 0

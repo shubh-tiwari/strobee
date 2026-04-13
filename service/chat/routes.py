@@ -17,7 +17,7 @@ from service.database import get_db
 from service.auth.deps import get_current_brand
 from service.cache import get_redis
 from service.chat.models import ChatRequest, BrandSnapshot, UnifiedSnapshot, DerivedMetrics, Alert
-from service.chat.aggregator import fetch_unified_snapshot
+from service.chat.aggregator import fetch_unified_snapshot, load_prev_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
 from service.chat.prompts import build_system_prompt
@@ -155,11 +155,13 @@ async def _get_snapshot_and_metrics(
         except Exception:
             pass  # Fall through to live computation
 
-    # Live computation — pass brand for category/tier-aware alert thresholds.
+    # Live computation — pass brand for category/tier-aware alert thresholds
+    # and margin-aware contribution ROAS. Load ~7d-ago snapshot for fatigue WoW.
     brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, days, db)
-    metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics, brand=brand)
+    prev_snapshot = await load_prev_unified_snapshot(brand_id, db, days_ago=7)
+    metrics = compute_derived_metrics(snapshot, brand=brand)
+    alerts = generate_alerts(snapshot, metrics, brand=brand, prev_snapshot=prev_snapshot)
     return snapshot, metrics, alerts
 
 
@@ -178,8 +180,9 @@ async def get_brand_snapshot(
     """
     brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, days, db)
-    metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics, brand=brand)
+    prev_snapshot = await load_prev_unified_snapshot(brand_id, db, days_ago=7)
+    metrics = compute_derived_metrics(snapshot, brand=brand)
+    alerts = generate_alerts(snapshot, metrics, brand=brand, prev_snapshot=prev_snapshot)
     return BrandSnapshot(snapshot=snapshot, metrics=metrics, alerts=alerts)
 
 

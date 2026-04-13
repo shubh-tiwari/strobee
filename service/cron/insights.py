@@ -9,9 +9,9 @@ import json
 import logging
 
 from service.database import SessionLocal
-from service.db.crud import get_all_brands
+from service.db.crud import get_all_brands, save_snapshot
 from service.cache import get_redis
-from service.chat.aggregator import fetch_unified_snapshot
+from service.chat.aggregator import fetch_unified_snapshot, load_prev_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
 
@@ -42,8 +42,20 @@ async def precompute_all_brands():
             brand_id = str(brand.id)
             try:
                 snapshot = await fetch_unified_snapshot(brand_id, 30, db)
-                metrics = compute_derived_metrics(snapshot)
-                alerts = generate_alerts(snapshot, metrics, brand=brand)
+
+                # 6A: persist per-platform snapshots so next week's cron can
+                # compute WoW deltas (fatigue detection, trend-based alerts).
+                # One row per platform per cron run — ~4/day, retention handled
+                # externally (TODO: cleanup job when volume grows).
+                await _persist_platform_snapshots(db, brand_id, snapshot)
+
+                # 6A: load ~7d-ago snapshot for WoW trend detection. None on new brands.
+                prev_snapshot = await load_prev_unified_snapshot(db, brand_id, days_ago=7)
+
+                metrics = compute_derived_metrics(snapshot, brand=brand)
+                alerts = generate_alerts(
+                    snapshot, metrics, brand=brand, prev_snapshot=prev_snapshot
+                )
 
                 cache_data = {
                     "snapshot": snapshot.model_dump(),
@@ -62,3 +74,22 @@ async def precompute_all_brands():
                 logger.warning(f"Precompute failed for brand {brand_id}: {e}")
 
             await asyncio.sleep(2)  # Avoid thundering herd
+
+
+async def _persist_platform_snapshots(db, brand_id: str, snapshot) -> None:
+    """Store per-platform snapshots in the `snapshots` table for WoW history."""
+    mapping = {
+        "shopify": snapshot.shopify,
+        "meta": snapshot.meta,
+        "google": snapshot.google,
+        "amazon": snapshot.amazon,
+        "flipkart": snapshot.flipkart,
+        "logistics": snapshot.logistics,
+    }
+    for platform, data in mapping.items():
+        if data is None:
+            continue
+        try:
+            await save_snapshot(db, brand_id, platform, data.model_dump())
+        except Exception as e:
+            logger.warning(f"save_snapshot failed for {platform} brand {brand_id}: {e}")

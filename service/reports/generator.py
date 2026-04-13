@@ -12,7 +12,7 @@ from anthropic import AsyncAnthropic
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from service.config import get_settings
-from service.chat.aggregator import fetch_unified_snapshot
+from service.chat.aggregator import fetch_unified_snapshot, load_prev_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
 from service.db.crud import get_brand_by_id
@@ -33,11 +33,15 @@ async def generate_weekly_report(
 
     Returns: {"report_data": dict, "summary": str, "html": str}
     """
-    # 1-3. Reuse existing pipeline (brand passed for category/tier-aware thresholds).
+    # 1-3. Reuse existing pipeline (brand passed for category/tier-aware thresholds,
+    # prev_snapshot for WoW fatigue alerts).
     brand = await get_brand_by_id(db, brand_id)
     snapshot = await fetch_unified_snapshot(brand_id, 7, db)
-    metrics = compute_derived_metrics(snapshot)
-    alerts = generate_alerts(snapshot, metrics, brand=brand)
+    prev_snapshot = await load_prev_unified_snapshot(brand_id, db, days_ago=7)
+    metrics = compute_derived_metrics(snapshot, brand=brand)
+    alerts = generate_alerts(
+        snapshot, metrics, brand=brand, prev_snapshot=prev_snapshot,
+    )
 
     # 4. Compute week-over-week changes
     wow = _compute_wow(metrics, prev_metrics) if prev_metrics else None

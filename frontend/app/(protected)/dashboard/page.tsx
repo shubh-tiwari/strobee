@@ -46,10 +46,15 @@ export default function DashboardPage() {
             <option value={90}>90 days</option>
           </select>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-3">
           <MetricCard label="Revenue" value={formatINR(metrics.total_revenue)} />
           <MetricCard label="ROAS (after RTO)" value={metrics.roas_after_rto?.toFixed(2) || "—"}
             positive={metrics.roas_after_rto ? metrics.roas_after_rto >= 2 : undefined} />
+          <MetricCard
+            label="Contribution ROAS"
+            value={metrics.contribution_roas != null ? metrics.contribution_roas.toFixed(2) : "—"}
+            positive={metrics.contribution_roas != null ? metrics.contribution_roas >= 1.5 : undefined}
+          />
           <MetricCard label="True CAC" value={metrics.true_cac ? formatINR(metrics.true_cac) : "—"} />
           <MetricCard label="TACoS" value={formatPct(metrics.blended_tacos)}
             positive={metrics.blended_tacos ? metrics.blended_tacos <= 12 : undefined} />

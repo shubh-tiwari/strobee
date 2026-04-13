@@ -24,9 +24,20 @@ from service.logistics.models import LogisticsInsight, LogisticsProvider
 from service.logistics.providers import get_provider
 from service.logistics.analytics import build_logistics_insight
 
-from service.db.crud import get_active_integrations, get_latest_csv_upload, get_latest_snapshot, decrypt_integration
+from service.db.crud import (
+    get_active_integrations,
+    get_latest_csv_upload,
+    get_latest_snapshot,
+    get_snapshot_near,
+    decrypt_integration,
+)
 from service.db.models import Integration
-from service.cache import cached
+from service.cache import cached, get_cache_age_seconds
+
+# All platform caches use this TTL in aggregator — keep in sync with the
+# cached(..., 3600, ...) calls below. get_cache_age_seconds uses this to
+# derive age from remaining TTL.
+_PLATFORM_CACHE_TTL = 3600
 
 
 async def fetch_unified_snapshot(
@@ -143,6 +154,24 @@ async def fetch_unified_snapshot(
         except Exception:
             pass
 
+    # ─ Per-platform data freshness (Batch 8) ─────────────────────────────
+    # Cache keys use the pattern "{platform}:{brand_id}:{days}". Check age for
+    # each active platform so the prompt can caveat stale answers. None means
+    # we don't know (no cached entry — likely just fetched live, or logistics
+    # which doesn't go through the Redis cache).
+    data_age: dict[str, Optional[int]] = {}
+    for platform_key, pdata in platform_data.items():
+        if pdata is None:
+            continue
+        if platform_key == "logistics":
+            # Logistics is fetched on-demand without caching in aggregator; skip.
+            continue
+        cache_key = f"{platform_key}:{brand_id}:{days}"
+        try:
+            data_age[platform_key] = await get_cache_age_seconds(cache_key, _PLATFORM_CACHE_TTL)
+        except Exception:
+            data_age[platform_key] = None
+
     return UnifiedSnapshot(
         shopify=platform_data.get("shopify"),
         meta=platform_data.get("meta"),
@@ -151,6 +180,56 @@ async def fetch_unified_snapshot(
         flipkart=platform_data.get("flipkart"),
         zepto=zepto_snapshot,
         blinkit=blinkit_snapshot,
+        logistics=platform_data.get("logistics"),
+        data_age_seconds=data_age,
+    )
+
+
+_SNAPSHOT_MODEL_MAP = {
+    "shopify": ShopifyInsight,
+    "meta": MetaAccountInsight,
+    "google": GoogleAccountInsight,
+    "amazon": AmazonAccountInsight,
+    "flipkart": FlipkartAccountInsight,
+    "logistics": LogisticsInsight,
+}
+
+
+async def load_prev_unified_snapshot(
+    brand_id: str,
+    db: AsyncSession,
+    days_ago: int = 7,
+) -> Optional[UnifiedSnapshot]:
+    """
+    Build a UnifiedSnapshot from stored snapshots closest to `days_ago`.
+    Used by Batch 6A to establish a WoW baseline for fatigue / trend alerts.
+
+    Returns None if no platform has a usable prior snapshot — the caller
+    should pass None through to generate_alerts, which then skips trend alerts
+    rather than fire on noise.
+    """
+    platform_data: dict[str, object] = {}
+
+    for platform, model_cls in _SNAPSHOT_MODEL_MAP.items():
+        row = await get_snapshot_near(db, brand_id, platform, target_days_ago=days_ago)
+        if row is None:
+            continue
+        try:
+            platform_data[platform] = model_cls(**row.data)
+        except Exception:
+            # Schema drift between old stored rows and current models — ignore;
+            # caller gets a partial prev snapshot, fatigue alerts degrade gracefully.
+            continue
+
+    if not platform_data:
+        return None
+
+    return UnifiedSnapshot(
+        shopify=platform_data.get("shopify"),
+        meta=platform_data.get("meta"),
+        google=platform_data.get("google"),
+        amazon=platform_data.get("amazon"),
+        flipkart=platform_data.get("flipkart"),
         logistics=platform_data.get("logistics"),
     )
 

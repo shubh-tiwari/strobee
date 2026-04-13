@@ -59,6 +59,8 @@ export interface DerivedMetrics {
   total_revenue: number;
   total_orders: number;
   roas_after_rto: number | null;
+  contribution_roas: number | null;
+  gross_margin_used_pct: number | null;
   true_cac: number | null;
   blended_tacos: number | null;
   rto_loss: number;

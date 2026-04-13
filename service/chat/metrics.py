@@ -3,6 +3,8 @@ Cross-channel derived metric computations.
 All functions are pure (no I/O) — they take a UnifiedSnapshot and return DerivedMetrics.
 """
 
+from typing import Optional
+
 from service.chat.models import (
     UnifiedSnapshot,
     DerivedMetrics,
@@ -10,10 +12,21 @@ from service.chat.models import (
     ProviderScore,
 )
 from service.chat.cities import canonical_city
+from service.db.models import Brand
 
 
-def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
-    """Compute all cross-channel metrics from a unified snapshot."""
+def compute_derived_metrics(
+    snapshot: UnifiedSnapshot,
+    brand: Optional[Brand] = None,
+) -> DerivedMetrics:
+    """
+    Compute all cross-channel metrics from a unified snapshot.
+
+    When `brand.gross_margin_pct` is set, also computes contribution_roas —
+    the honest "am I making money per ad rupee" number. When margin is unset,
+    contribution_roas is None and the caller should surface that as "set margin
+    in settings to unlock profit ROAS."
+    """
 
     # ── Aggregate ad spend across all platforms ──────────────────────────
     meta_spend = snapshot.meta.spend if snapshot.meta else 0
@@ -86,11 +99,25 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
 
     # ── ROAS after RTO shipping loss ─────────────────────────────────────
     # Note: not contribution-margin ROAS. Does not account for COGS, payment fees,
-    # coupons, or post-delivery returns. See Batch 4 (contribution_roas) for the
-    # profitability-grade number.
+    # coupons, or post-delivery returns. See contribution_roas below for the
+    # profitability-grade number (requires brand.gross_margin_pct).
     roas_after_rto = None
     if total_ad_spend > 0:
         roas_after_rto = round((total_revenue - rto_loss) / total_ad_spend, 2)
+
+    # ── Contribution-margin ROAS (the honest profit metric) ──────────────
+    # Requires the brand's self-reported gross margin. Without margin, we'd be
+    # guessing — and a wrong number here is worse than no number.
+    contribution_roas = None
+    gross_margin_used_pct = None
+    if (
+        brand is not None
+        and brand.gross_margin_pct is not None
+        and total_ad_spend > 0
+    ):
+        gross_margin_used_pct = brand.gross_margin_pct
+        gross_profit = (total_revenue - rto_loss) * (gross_margin_used_pct / 100.0)
+        contribution_roas = round(gross_profit / total_ad_spend, 2)
 
     # ── True CAC (including logistics) ───────────────────────────────────
     true_cac = None
@@ -103,18 +130,21 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         blended_tacos = round((total_ad_spend / total_revenue) * 100, 2)
 
     # ── COD profitability impact ─────────────────────────────────────────
+    # Extra shipping cost burned on COD RTOs vs what you'd lose if those same
+    # orders were prepaid. Compute per-provider to pick up per-provider RTO
+    # variance correctly (the old version used the global rate, which is
+    # algebraically equivalent only if the rate is exactly shipment-weighted).
     cod_impact = None
     if snapshot.logistics:
         lg = snapshot.logistics
         avg_ship = lg.avg_shipping_cost
-        # Extra cost from COD RTOs vs prepaid RTOs
-        cod_rto_cost = (lg.cod_rto_rate / 100) * sum(
-            p.cod_shipments for p in lg.provider_breakdown
-        ) * avg_ship * 2
-        prepaid_rto_cost = (lg.prepaid_rto_rate / 100) * sum(
-            p.prepaid_shipments for p in lg.provider_breakdown
-        ) * avg_ship * 2
-        cod_impact = round(cod_rto_cost - prepaid_rto_cost, 2)
+        cod_rto_count = 0.0
+        prepaid_rto_count = 0.0
+        for p in lg.provider_breakdown:
+            cod_rto_count += p.cod_shipments * (p.cod_rto_rate / 100)
+            prepaid_rto_count += p.prepaid_shipments * (p.prepaid_rto_rate / 100)
+        # Forward + return shipping per RTO
+        cod_impact = round((cod_rto_count - prepaid_rto_count) * avg_ship * 2, 2)
 
     # ── Provider efficiency scoring ──────────────────────────────────────
     provider_scores = _compute_provider_scores(snapshot)
@@ -127,6 +157,8 @@ def compute_derived_metrics(snapshot: UnifiedSnapshot) -> DerivedMetrics:
         total_revenue=round(total_revenue, 2),
         total_orders=total_orders,
         roas_after_rto=roas_after_rto,
+        contribution_roas=contribution_roas,
+        gross_margin_used_pct=gross_margin_used_pct,
         true_cac=true_cac,
         blended_tacos=blended_tacos,
         rto_loss=round(rto_loss, 2),

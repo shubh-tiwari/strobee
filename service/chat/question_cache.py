@@ -51,24 +51,34 @@ def generate_cached_answer(
 
     if category == "roas_summary":
         if metrics.roas_after_rto is not None:
-            # Use the brand's category floor so cached answers stay consistent
-            # with the alert engine's thresholds.
             cat_bm = get_category_benchmarks(brand.category if brand else None)
             floor = cat_bm["roas_after_rto_floor"]
             parts = [
                 f"Your **ROAS after RTO shipping loss** is **{metrics.roas_after_rto:.2f}**.",
-                f"Total ad spend: ₹{metrics.total_ad_spend:,.0f}.",
-                f"Channel-distinct revenue: ₹{metrics.total_revenue:,.0f}.",
             ]
+            if metrics.contribution_roas is not None:
+                margin = metrics.gross_margin_used_pct
+                cr = metrics.contribution_roas
+                parts.append(
+                    f"Your **contribution ROAS** (after COGS at {margin}% margin) is "
+                    f"**{cr:.2f}** — this is the honest profit number."
+                )
+                if cr < 1.0:
+                    parts.append("🚨 Below 1.0 = every ₹1 of ad spend loses you money at your current margin.")
+                elif cr < 1.5:
+                    parts.append("⚠️ Above break-even but thin — no room for payment fees, coupons, post-delivery returns.")
+            else:
+                parts.append(
+                    "Contribution (profit) ROAS not available — set your gross margin % "
+                    "in **Settings → Brand Profile** to unlock it."
+                )
+            parts.append(f"Total ad spend: ₹{metrics.total_ad_spend:,.0f}.")
+            parts.append(f"Channel-distinct revenue: ₹{metrics.total_revenue:,.0f}.")
             if metrics.rto_loss > 0:
                 parts.append(f"RTO shipping loss deducted: ₹{metrics.rto_loss:,.0f}.")
-            parts.append(
-                "Note: this is before COGS, payment fees, and coupons — real "
-                "contribution-margin ROAS will be lower."
-            )
-            if metrics.roas_after_rto < floor:
+            if metrics.contribution_roas is None and metrics.roas_after_rto < floor:
                 parts.append(
-                    f"⚠️ Below the category floor of {floor} on this metric alone "
+                    f"⚠️ Below the category floor of {floor} on ROAS-after-RTO alone "
                     "already signals you're likely losing money on ads."
                 )
             return " ".join(parts)

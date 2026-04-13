@@ -23,62 +23,144 @@ from service.db.models import Brand
 
 # ─── Festival Calendar (India) ───────────────────────────────────────────────
 # Approximate dates — shift yearly, but close enough for alert triggers.
-# Format: (month, day, name, category)
+# Each entry: (month, day, name, type, applicable_categories)
+#   type: festival | gifting | sports | sale
+#   applicable_categories: None = universal (all brands); otherwise a set of
+#     brand categories this festival actually drives purchase intent for.
+#     A fitness supplements brand doesn't need Raksha Bandhan gifting alerts,
+#     and a B2C electronics brand has no stake in Karwa Chauth. Filtering
+#     prevents noise that undermines the "sharp operator" tone.
+
+_ALL_GIFTABLE = {"skincare", "fashion", "wellness", "home"}
+# Universal sale events — every D2C brand runs something around these
 
 FESTIVALS_2026 = [
-    (1, 26, "Republic Day Sales", "sale"),
-    (2, 14, "Valentine's Day", "gifting"),
-    (3, 8, "Women's Day", "gifting"),
-    (3, 17, "Holi", "festival"),
-    (3, 15, "IPL Season Starts", "sports"),
-    (4, 14, "Baisakhi", "festival"),
-    (5, 10, "Mother's Day", "gifting"),
-    (5, 12, "Akshaya Tritiya", "festival"),
-    (5, 31, "IPL Season Ends", "sports"),
-    (6, 21, "Father's Day", "gifting"),
-    (7, 17, "Eid ul-Adha", "festival"),
-    (8, 8, "Raksha Bandhan", "gifting"),
-    (8, 15, "Independence Day Sales", "sale"),
-    (8, 16, "Janmashtami", "festival"),
-    (9, 22, "Navratri Starts", "festival"),
-    (10, 2, "Dussehra", "festival"),
-    (10, 13, "Karwa Chauth", "gifting"),
-    (10, 21, "Diwali", "festival"),
-    (10, 23, "Bhai Dooj", "gifting"),
-    (11, 11, "Singles Day Sales", "sale"),
-    (11, 27, "Black Friday", "sale"),
-    (12, 25, "Christmas", "gifting"),
-    (12, 31, "New Year", "gifting"),
+    (1, 26, "Republic Day Sales",      "sale",     None),                       # universal
+    (2, 14, "Valentine's Day",         "gifting",  _ALL_GIFTABLE | {"supplements"}),
+    (3, 8,  "Women's Day",             "gifting",  _ALL_GIFTABLE),
+    (3, 17, "Holi",                    "festival", {"skincare", "fmcg", "fashion", "home"}),
+    (3, 15, "IPL Season Starts",       "sports",   {"supplements", "fashion", "electronics", "fmcg"}),
+    (4, 14, "Baisakhi",                "festival", {"fashion", "home", "fmcg"}),
+    (5, 10, "Mother's Day",            "gifting",  _ALL_GIFTABLE | {"supplements"}),
+    (5, 12, "Akshaya Tritiya",         "festival", {"fashion", "home"}),          # jewelry/fashion peak
+    (5, 31, "IPL Season Ends",         "sports",   {"supplements", "fashion", "electronics", "fmcg"}),
+    (6, 21, "Father's Day",            "gifting",  {"electronics", "fashion", "wellness", "supplements"}),
+    (7, 17, "Eid ul-Adha",             "festival", {"fashion", "home", "fmcg"}),
+    (8, 8,  "Raksha Bandhan",          "gifting",  _ALL_GIFTABLE),
+    (8, 15, "Independence Day Sales",  "sale",     None),                       # universal
+    (8, 16, "Janmashtami",             "festival", {"home", "fmcg"}),
+    (9, 22, "Navratri Starts",         "festival", {"fashion", "skincare", "home", "fmcg"}),
+    (10, 2, "Dussehra",                "festival", None),                       # universal peak
+    (10, 13, "Karwa Chauth",           "gifting",  _ALL_GIFTABLE),
+    (10, 21, "Diwali",                 "festival", None),                       # universal mega-event
+    (10, 23, "Bhai Dooj",              "gifting",  _ALL_GIFTABLE),
+    (11, 11, "Singles Day Sales",      "sale",     None),                       # universal
+    (11, 27, "Black Friday",           "sale",     None),                       # universal
+    (12, 25, "Christmas",              "gifting",  _ALL_GIFTABLE | {"fmcg"}),
+    (12, 31, "New Year",               "gifting",  None),                       # universal
 ]
 
 # ─── Seasonal product mapping ────────────────────────────────────────────────
-SEASONAL_PUSH = {
-    # month -> (product categories to push, reason)
-    1: ("moisturizers, body lotions, lip balms", "Peak winter = dry skin demand"),
-    2: ("gift sets, fragrances, skincare combos", "Valentine's Day gifting"),
-    3: ("colour cosmetics, party wear", "Holi + spring occasion wear"),
-    4: ("sunscreen, face wash, lightweight moisturizers", "Summer starting — UV demand peaks"),
-    5: ("sunscreen, toners, gifting combos", "Peak summer + Mother's Day"),
-    6: ("sunscreen, body sprays, deodorants", "Peak summer heat"),
-    7: ("monsoon essentials, waterproof products", "Monsoon — fungal/waterproof demand"),
-    8: ("rakhi gifts, skincare sets, premium products", "Raksha Bandhan + Independence Day"),
-    9: ("festive wear, makeup, skincare kits", "Navratri buildup"),
-    10: ("gift sets, premium combos, festive bundles", "Diwali + festive season peak"),
-    11: ("deals & discounts, bulk combos", "Sale season — Black Friday + 11.11"),
-    12: ("winter skincare, gift sets, new year combos", "Christmas + New Year gifting"),
+# month -> (products, reason, applicable_categories).
+# applicable_categories: None = universal; otherwise only fires for matched
+# brand categories. Without this, a supplements brand got "push moisturizers"
+# advice in January — exactly the generic marketing noise we want to kill.
+
+SEASONAL_PUSH: dict[int, tuple[str, str, set[str] | None]] = {
+    1: (
+        "moisturizers, body lotions, lip balms",
+        "Peak winter = dry skin demand",
+        {"skincare", "wellness"},
+    ),
+    2: (
+        "gift sets, fragrances, skincare combos",
+        "Valentine's Day gifting",
+        {"skincare", "fashion", "wellness", "home"},
+    ),
+    3: (
+        "colour cosmetics, party wear",
+        "Holi + spring occasion wear",
+        {"skincare", "fashion"},
+    ),
+    4: (
+        "sunscreen, face wash, lightweight moisturizers",
+        "Summer starting — UV demand peaks",
+        {"skincare", "wellness"},
+    ),
+    5: (
+        "sunscreen, toners, gifting combos",
+        "Peak summer + Mother's Day",
+        {"skincare", "wellness", "fashion", "home"},
+    ),
+    6: (
+        "sunscreen, body sprays, deodorants",
+        "Peak summer heat",
+        {"skincare", "wellness"},
+    ),
+    7: (
+        "monsoon essentials, waterproof products",
+        "Monsoon — fungal/waterproof demand",
+        {"skincare", "fashion", "wellness", "home"},
+    ),
+    8: (
+        "rakhi gifts, skincare sets, premium products",
+        "Raksha Bandhan + Independence Day",
+        {"skincare", "fashion", "wellness", "home"},
+    ),
+    9: (
+        "festive wear, makeup, skincare kits",
+        "Navratri buildup",
+        {"skincare", "fashion", "home"},
+    ),
+    10: (
+        "gift sets, premium combos, festive bundles",
+        "Diwali + festive season peak",
+        None,  # universal — every D2C brand ramps for Diwali
+    ),
+    11: (
+        "deals & discounts, bulk combos",
+        "Sale season — Black Friday + 11.11",
+        None,  # universal
+    ),
+    12: (
+        "winter skincare, gift sets, new year combos",
+        "Christmas + New Year gifting",
+        {"skincare", "fashion", "wellness", "home", "fmcg"},
+    ),
 }
+
+
+def _festival_applies(festival_cats: Optional[set[str]], brand_cat: Optional[str]) -> bool:
+    """
+    A festival applies to a brand when:
+      - festival_cats is None (universal event — everyone ramps for Diwali/BF),
+      - OR the brand's category is in the festival's set.
+    When the brand has no declared category, we show only universal events —
+    silent on category-specific ones to avoid generic-gifting noise.
+    """
+    if festival_cats is None:
+        return True
+    if not brand_cat:
+        return False
+    return brand_cat in festival_cats
 
 
 def generate_alerts(
     snapshot: UnifiedSnapshot,
     metrics: DerivedMetrics,
     brand: Optional[Brand] = None,
+    prev_snapshot: Optional[UnifiedSnapshot] = None,
 ) -> list[Alert]:
     """
     Generate all smart alerts from cross-channel data.
 
     When `brand` is provided, category- and tier-specific thresholds are used.
     Otherwise falls back to generic defaults (see benchmarks.py).
+
+    When `prev_snapshot` (typically ~7 days old) is provided, trend-based alerts
+    such as creative fatigue fire based on WoW deltas rather than instantaneous
+    values. Without it, trend alerts stay silent — new brands without history
+    won't get false-positive fatigue warnings.
     """
     cat_bm = get_category_benchmarks(brand.category if brand else None)
     tier_bm = get_tier_benchmarks(brand.primary_market_tier if brand else None)
@@ -86,17 +168,16 @@ def generate_alerts(
     alerts: list[Alert] = []
 
     alerts.extend(_shopify_alerts(snapshot, cat_bm, tier_bm))
-    alerts.extend(_campaign_fatigue_alerts(snapshot))
+    alerts.extend(_campaign_fatigue_alerts(snapshot, prev_snapshot))
     alerts.extend(_budget_reallocation_alerts(snapshot))
-    alerts.extend(_low_quality_keyword_alerts(snapshot))
     alerts.extend(_rto_alerts(snapshot, metrics, tier_bm))
     alerts.extend(_cod_rto_alerts(snapshot, tier_bm))
     alerts.extend(_pincode_rto_alerts(snapshot))
     alerts.extend(_underperforming_courier_alerts(metrics))
     alerts.extend(_oos_advertised_alerts(snapshot))
     alerts.extend(_margin_alerts(metrics, cat_bm))
-    alerts.extend(_festival_alerts())
-    alerts.extend(_seasonal_alerts())
+    alerts.extend(_festival_alerts(brand))
+    alerts.extend(_seasonal_alerts(brand))
     alerts.extend(_qcommerce_alerts(snapshot))
 
     # Sort: critical first, then warning, then info
@@ -201,32 +282,69 @@ def _shopify_alerts(
 # ─── Campaign Alerts ─────────────────────────────────────────────────────────
 
 
-def _campaign_fatigue_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
-    """Flag campaigns with declining CTR + rising CPM (creative fatigue)."""
+def _campaign_fatigue_alerts(
+    snapshot: UnifiedSnapshot,
+    prev_snapshot: Optional[UnifiedSnapshot] = None,
+) -> list[Alert]:
+    """
+    Flag true creative fatigue: CTR declined >20% WoW AND CPM rose >20% WoW
+    on the same campaign.
+
+    Fatigue is a TREND — "CTR went down, CPM went up over 7 days" — not
+    "this campaign is worse than account average." The old point-in-time
+    definition fired on underperforming new campaigns, bad targeting, etc.,
+    which led to the wrong fix (refresh creative) vs the right one (kill/re-target).
+
+    Requires `prev_snapshot` (~7d old). When absent → silent; no false positives
+    for brands without WoW history yet.
+    """
     alerts = []
 
-    if snapshot.meta and snapshot.meta.campaigns:
-        avg_ctr = snapshot.meta.ctr
-        avg_cpm = snapshot.meta.cpm
-        for c in snapshot.meta.campaigns:
-            # Fatigue = CTR below 70% of account average AND CPM 1.5x above average
-            if avg_ctr > 0 and c.ctr < avg_ctr * 0.7 and avg_cpm > 0 and c.cpm > avg_cpm * 1.5:
-                alerts.append(Alert(
-                    severity="warning",
-                    category="campaign",
-                    title=f"Creative fatigue: {c.campaign_name}",
-                    detail=f"CTR {c.ctr:.2f}% (account avg {avg_ctr:.2f}%), CPM ₹{c.cpm:.0f} (avg ₹{avg_cpm:.0f}). Audience is seeing this too much.",
-                    action="Refresh creative — try new hook in first 3 seconds, test UGC vs studio, or swap carousel order.",
-                ))
+    if not prev_snapshot or not prev_snapshot.meta or not snapshot.meta:
+        return alerts
+
+    prev_by_name = {c.campaign_name: c for c in prev_snapshot.meta.campaigns}
+
+    for c in snapshot.meta.campaigns:
+        prev = prev_by_name.get(c.campaign_name)
+        if not prev or prev.ctr <= 0 or prev.cpm <= 0:
+            continue
+
+        ctr_drop_pct = (prev.ctr - c.ctr) / prev.ctr * 100
+        cpm_rise_pct = (c.cpm - prev.cpm) / prev.cpm * 100
+
+        if ctr_drop_pct > 20 and cpm_rise_pct > 20:
+            alerts.append(Alert(
+                severity="warning",
+                category="campaign",
+                title=f"Creative fatigue: {c.campaign_name}",
+                detail=(
+                    f"CTR dropped {ctr_drop_pct:.0f}% WoW "
+                    f"({prev.ctr:.2f}% → {c.ctr:.2f}%) and "
+                    f"CPM rose {cpm_rise_pct:.0f}% "
+                    f"(₹{prev.cpm:.0f} → ₹{c.cpm:.0f}). "
+                    f"Classic signs your audience has seen this creative too often."
+                ),
+                action="Refresh creative — try new hook in first 3 seconds, test UGC vs studio, or swap carousel order.",
+            ))
 
     return alerts
 
 
 def _budget_reallocation_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
-    """Suggest shifting budget from low-ROAS to high-ROAS campaigns."""
+    """
+    Suggest shifting budget from low-ROAS to high-ROAS campaigns — but ONLY when
+    the high-ROAS campaign has room to absorb more spend.
+
+    Scale-ceiling guard: retargeting campaigns are structurally high-ROAS (small
+    warm-audience base) and saturate fast. Telling a founder to pump budget into
+    a campaign already consuming >40% of account spend usually destroys that
+    ROAS within a week. Apples-to-oranges comparisons (prospecting vs retargeting)
+    are the most common misdirection the old version caused.
+    """
     alerts = []
 
-    all_campaigns = []
+    all_campaigns = []  # (platform, name, roas, spend)
     if snapshot.meta:
         for c in snapshot.meta.campaigns:
             all_campaigns.append(("Meta", c.campaign_name, c.roas, c.spend))
@@ -234,30 +352,59 @@ def _budget_reallocation_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
         for c in snapshot.google.campaigns:
             all_campaigns.append(("Google", c.campaign_name, c.roas, c.spend))
 
-    high_roas = [c for c in all_campaigns if c[2] >= 3.0]
-    low_roas = [c for c in all_campaigns if c[2] < 1.5 and c[3] > 0]
+    if not all_campaigns:
+        return alerts
 
-    if high_roas and low_roas:
-        top = high_roas[0]
+    total_spend = sum(c[3] for c in all_campaigns)
+    if total_spend <= 0:
+        return alerts
+
+    # Best absorption candidate = high ROAS AND currently <40% of total spend.
+    SCALE_CEILING_PCT = 40
+    scalable_high_roas = sorted(
+        [c for c in all_campaigns if c[2] >= 3.0 and c[3] / total_spend * 100 < SCALE_CEILING_PCT],
+        key=lambda c: c[2],
+        reverse=True,
+    )
+    # Worst performer = ROAS < 1.5 with meaningful spend.
+    low_roas = sorted(
+        [c for c in all_campaigns if c[2] < 1.5 and c[3] > 0],
+        key=lambda c: c[2],
+    )
+
+    if scalable_high_roas and low_roas:
+        top = scalable_high_roas[0]
         bottom = low_roas[0]
+        top_share_pct = top[3] / total_spend * 100
         alerts.append(Alert(
             severity="warning",
             category="campaign",
             title="Budget reallocation opportunity",
-            detail=f'"{bottom[1]}" ({bottom[0]}) has ROAS {bottom[2]:.1f} with ₹{bottom[3]:,.0f} spend. '
-                   f'"{top[1]}" ({top[0]}) has ROAS {top[2]:.1f} — it can absorb more budget.',
-            action=f"Shift 30-50% of budget from {bottom[1]} to {top[1]}. Monitor for 3 days before scaling further.",
+            detail=(
+                f'"{bottom[1]}" ({bottom[0]}) has ROAS {bottom[2]:.1f} with ₹{bottom[3]:,.0f} spend. '
+                f'"{top[1]}" ({top[0]}) has ROAS {top[2]:.1f} at only {top_share_pct:.0f}% of '
+                f'account spend — it has room to absorb more.'
+            ),
+            action=f"Shift 30-50% of budget from {bottom[1]} to {top[1]}. Monitor for 3 days "
+                   "before scaling further. Watch for ROAS decay as you push more — high-ROAS "
+                   "campaigns saturate, especially retargeting.",
+        ))
+    elif low_roas and not scalable_high_roas:
+        # We have losers but no headroom in winners — different problem, different fix.
+        bottom = low_roas[0]
+        alerts.append(Alert(
+            severity="warning",
+            category="campaign",
+            title="Low-ROAS campaign with no clear scale target",
+            detail=(
+                f'"{bottom[1]}" ({bottom[0]}) has ROAS {bottom[2]:.1f} with ₹{bottom[3]:,.0f} spend. '
+                f"No high-ROAS campaign is currently sitting below {SCALE_CEILING_PCT}% of account "
+                f"spend, so there's no obvious place to shift this budget TO."
+            ),
+            action=f"Pause {bottom[1]} and reclaim budget, don't reallocate. Open a new prospecting "
+                   "campaign with a different angle, or let total spend drop until you find a winner.",
         ))
 
-    return alerts
-
-
-def _low_quality_keyword_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
-    """Flag Google keywords with quality score < 5."""
-    alerts = []
-    # Note: keyword data is fetched separately via /keywords endpoint.
-    # In the aggregator, we'd need to add keyword fetch. For now, this is a placeholder
-    # that would be activated when keyword data is available in the snapshot.
     return alerts
 
 
@@ -390,25 +537,10 @@ def _oos_advertised_alerts(snapshot: UnifiedSnapshot) -> list[Alert]:
     """Flag out-of-stock products that have active ad campaigns."""
     alerts = []
 
-    # Amazon: OOS products with active ads
-    if snapshot.amazon:
-        oos_asins = {
-            p.asin for p in snapshot.amazon.top_products
-            if p.quantity_available == 0
-        }
-        active_campaigns = [
-            c for c in snapshot.amazon.ad_campaigns
-            if c.state == "ENABLED" and c.spend > 0
-        ]
-        if oos_asins and active_campaigns:
-            alerts.append(Alert(
-                severity="critical",
-                category="inventory",
-                title=f"Amazon: {len(oos_asins)} OOS products may have active ads",
-                detail="You have out-of-stock ASINs while running Sponsored Products. "
-                       "This wastes ad spend and tanks your listing rank.",
-                action="Pause SP campaigns for OOS ASINs immediately. Restock and relaunch.",
-            ))
+    # Amazon ASIN↔campaign mapping is not currently available in our aggregator
+    # — the old "X OOS products MAY have active ads" phrasing was never precise
+    # enough to act on. Dropped here; re-enable when the Amazon client exposes
+    # which ASINs each SP campaign targets. Tracked as a follow-up.
 
     # Flipkart: OOS listings
     if snapshot.flipkart and snapshot.flipkart.out_of_stock_listings > 0:
@@ -449,23 +581,57 @@ def _margin_alerts(metrics: DerivedMetrics, cat_bm: dict) -> list[Alert]:
     """Flag margin erosion from ROAS/TACoS/RTO combination (category-aware)."""
     alerts = []
 
-    roas_floor = cat_bm["roas_after_rto_floor"]
-    if (
-        metrics.roas_after_rto is not None
-        and metrics.roas_after_rto < roas_floor
-        and metrics.total_ad_spend > 0
-    ):
-        alerts.append(Alert(
-            severity="critical",
-            category="margin",
-            title=f"ROAS after RTO below category floor ({roas_floor}): {metrics.roas_after_rto}",
-            detail=f"After accounting for ₹{metrics.rto_loss:,.0f} in RTO shipping losses, "
-                   f"ROAS is {metrics.roas_after_rto} (category floor: {roas_floor}). "
-                   f"This is BEFORE COGS, payment fees, and coupons — real contribution "
-                   f"ROAS is materially lower. You're very likely losing money on each ad rupee.",
-            action=f"Cut underperforming campaigns immediately. Focus spend on campaigns "
-                   f"above {roas_floor * 1.5:.1f} ROAS only. Fix RTO before scaling ad spend.",
-        ))
+    # When contribution_roas is available (brand set gross_margin_pct), it's the
+    # honest metric — use it as the primary alert and SKIP the roas_after_rto
+    # alert to avoid double-firing on the same underlying issue.
+    # When it's not available, fall back to roas_after_rto vs category floor.
+    if metrics.contribution_roas is not None and metrics.total_ad_spend > 0:
+        cr = metrics.contribution_roas
+        margin = metrics.gross_margin_used_pct
+        if cr < 1.0:
+            alerts.append(Alert(
+                severity="critical",
+                category="margin",
+                title=f"Contribution ROAS below break-even: {cr}",
+                detail=f"At {margin}% gross margin, every ₹1 of ad spend is generating "
+                       f"₹{cr:.2f} of gross profit. You're losing money on each ad rupee "
+                       f"(break-even needs contribution ROAS ≥ 1.0; healthy is ≥ 1.5).",
+                action="Pause campaigns with ROAS (after RTO) below "
+                       f"{1.0 / (margin/100):.1f}. At your margin, anything below that "
+                       "is definitionally loss-making. Fix product margin or courier "
+                       "cost before scaling further.",
+            ))
+        elif cr < 1.5:
+            alerts.append(Alert(
+                severity="warning",
+                category="margin",
+                title=f"Contribution ROAS thin: {cr}",
+                detail=f"At {margin}% margin, you're making ₹{cr:.2f} of gross profit per "
+                       f"₹1 of ad spend — above break-even but well below healthy (≥ 1.5). "
+                       f"Leaves no room for payment fees, coupons, or post-delivery returns.",
+                action="Shift budget from ROAS (after RTO) <2.0 campaigns to top-ROAS ones. "
+                       "Consider a prepaid discount to cut RTO losses.",
+            ))
+    else:
+        # Fallback path — no margin data, use the ROAS-after-RTO category floor
+        roas_floor = cat_bm["roas_after_rto_floor"]
+        if (
+            metrics.roas_after_rto is not None
+            and metrics.roas_after_rto < roas_floor
+            and metrics.total_ad_spend > 0
+        ):
+            alerts.append(Alert(
+                severity="critical",
+                category="margin",
+                title=f"ROAS after RTO below category floor ({roas_floor}): {metrics.roas_after_rto}",
+                detail=f"After accounting for ₹{metrics.rto_loss:,.0f} in RTO shipping losses, "
+                       f"ROAS is {metrics.roas_after_rto} (category floor: {roas_floor}). "
+                       f"This is BEFORE COGS, payment fees, and coupons — real contribution "
+                       f"ROAS is materially lower. You're very likely losing money on each ad rupee. "
+                       f"Set gross_margin_pct in Brand Profile to see the honest contribution ROAS.",
+                action=f"Cut underperforming campaigns immediately. Focus spend on campaigns "
+                       f"above {roas_floor * 1.5:.1f} ROAS only. Fix RTO before scaling ad spend.",
+            ))
 
     tacos_max = cat_bm["tacos_max"]
     if metrics.blended_tacos is not None and metrics.blended_tacos > tacos_max:
@@ -495,12 +661,20 @@ def _margin_alerts(metrics: DerivedMetrics, cat_bm: dict) -> list[Alert]:
 # ─── Festival / Seasonal Alerts ──────────────────────────────────────────────
 
 
-def _festival_alerts() -> list[Alert]:
-    """Alert about upcoming festivals within 21 days."""
+def _festival_alerts(brand: Optional[Brand] = None) -> list[Alert]:
+    """
+    Alert about upcoming festivals within 21 days, filtered by brand category.
+    A fitness supplements brand won't get Raksha Bandhan gifting noise; a skincare
+    brand won't see IPL season alerts.
+    """
     alerts = []
     today = date.today()
+    brand_cat = brand.category if brand else None
 
-    for month, day, name, category in FESTIVALS_2026:
+    for month, day, name, ftype, festival_cats in FESTIVALS_2026:
+        if not _festival_applies(festival_cats, brand_cat):
+            continue
+
         try:
             fest_date = date(today.year, month, day)
         except ValueError:
@@ -516,13 +690,13 @@ def _festival_alerts() -> list[Alert]:
                 severity = "info"
                 urgency = f"in {days_until} days"
 
-            if category == "festival":
+            if ftype == "festival":
                 action = (f"Launch festival-specific creatives NOW. Increase daily budget by 30-50%. "
                           f"Stock up inventory — demand spikes 3-5 days before {name}.")
-            elif category == "gifting":
+            elif ftype == "gifting":
                 action = (f"Push gift sets and combo bundles. Add gift wrapping option. "
                           f"Target gifting keywords in Google/Amazon ads.")
-            elif category == "sale":
+            elif ftype == "sale":
                 action = (f"Prepare sale-specific landing pages and bundles. "
                           f"Pre-warm audiences with teaser ads 5-7 days before.")
             else:
@@ -540,13 +714,17 @@ def _festival_alerts() -> list[Alert]:
     return alerts
 
 
-def _seasonal_alerts() -> list[Alert]:
-    """Alert about seasonal product opportunities."""
+def _seasonal_alerts(brand: Optional[Brand] = None) -> list[Alert]:
+    """Alert about seasonal product opportunities — filtered by brand category."""
     alerts = []
     current_month = date.today().month
+    brand_cat = brand.category if brand else None
 
     if current_month in SEASONAL_PUSH:
-        products, reason = SEASONAL_PUSH[current_month]
+        products, reason, applicable_cats = SEASONAL_PUSH[current_month]
+        if not _festival_applies(applicable_cats, brand_cat):
+            return alerts
+
         alerts.append(Alert(
             severity="info",
             category="festival",

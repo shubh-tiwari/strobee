@@ -24,6 +24,24 @@ export default function MetricsStrip({ metrics }: Props) {
         tooltip="Return on Ad Spend after subtracting RTO shipping losses. Does NOT account for COGS, payment fees, or coupons — so this is an upper bound, not profit. Below 2.0 here already signals likely losses."
       />
       <MetricCard
+        label="Contribution ROAS"
+        value={
+          metrics.contribution_roas != null
+            ? metrics.contribution_roas.toFixed(2)
+            : "—"
+        }
+        positive={
+          metrics.contribution_roas != null
+            ? metrics.contribution_roas >= 1.5
+            : undefined
+        }
+        tooltip={
+          metrics.contribution_roas != null
+            ? `Gross profit per ₹1 of ad spend, after COGS at ${metrics.gross_margin_used_pct}% margin. Below 1.0 = losing money on each ad rupee; 1.5+ is healthy.`
+            : "Set your gross margin % in Settings → Brand Profile to unlock this profit-grade ROAS."
+        }
+      />
+      <MetricCard
         label="True CAC"
         value={metrics.true_cac ? formatINR(metrics.true_cac) : "—"}
         tooltip="Cost to acquire one customer, including ad spend AND logistics costs. Lower is better."

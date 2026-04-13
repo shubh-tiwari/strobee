@@ -32,3 +32,19 @@ async def invalidate(pattern: str):
         keys.append(key)
     if keys:
         await r.delete(*keys)
+
+
+async def get_cache_age_seconds(key: str, original_ttl_seconds: int) -> Optional[int]:
+    """
+    Return approximate age (in seconds) of a cached entry by subtracting its
+    remaining TTL from the TTL it was set with. Returns None when the key
+    doesn't exist or has no TTL set.
+
+    Used by Batch 8 to surface per-platform data freshness in the prompt so the
+    LLM can caveat answers when data is stale.
+    """
+    r = await get_redis()
+    remaining = await r.ttl(key)
+    if remaining < 0:
+        return None
+    return max(0, original_ttl_seconds - remaining)

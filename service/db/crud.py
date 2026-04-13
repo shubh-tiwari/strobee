@@ -185,6 +185,48 @@ async def get_latest_snapshot(
     return result.scalar_one_or_none()
 
 
+async def get_snapshot_near(
+    db: AsyncSession,
+    brand_id: str,
+    platform: str,
+    target_days_ago: int = 7,
+    tolerance_days: int = 3,
+) -> Optional[Snapshot]:
+    """
+    Find the snapshot closest to `target_days_ago` for the given platform.
+    Used by Batch 6A fatigue detection to establish a WoW baseline.
+
+    Returns None when no snapshot falls inside
+        [target_days_ago - tolerance, target_days_ago + tolerance]
+    — i.e. brand hasn't been tracked long enough for a reliable comparison.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc)
+    target = now - timedelta(days=target_days_ago)
+    lower = now - timedelta(days=target_days_ago + tolerance_days)
+    upper = now - timedelta(days=max(0, target_days_ago - tolerance_days))
+
+    # Pick the snapshot in the window that's closest to the target day.
+    # abs(fetched_at - target) via ordering on the unix diff isn't trivial in
+    # portable SQL, so fetch candidates and pick in Python — there'll be at most
+    # a handful inside a 6-day window at 4 snapshots/day.
+    result = await db.execute(
+        select(Snapshot)
+        .where(
+            Snapshot.brand_id == uuid.UUID(brand_id),
+            Snapshot.platform == platform,
+            Snapshot.fetched_at >= lower,
+            Snapshot.fetched_at <= upper,
+        )
+        .order_by(desc(Snapshot.fetched_at))
+    )
+    candidates = list(result.scalars().all())
+    if not candidates:
+        return None
+    return min(candidates, key=lambda s: abs((s.fetched_at - target).total_seconds()))
+
+
 # ─── CSV Uploads ─────────────────────────────────────────────────────────────
 
 

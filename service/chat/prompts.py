@@ -13,6 +13,26 @@ from service.chat.models import UnifiedSnapshot, DerivedMetrics, Alert
 from service.db.models import Brand
 
 
+# Batch 8: stale-data threshold. Above this, sections are tagged ⚠️ so the LLM
+# caveats answers on them ("these numbers are from last night — verify in UI").
+_STALE_DATA_THRESHOLD_SECONDS = 24 * 3600
+
+
+def _freshness_tag(snapshot: UnifiedSnapshot, platform: str) -> str:
+    """Return a small ' (data from Xh ago)' suffix for the platform section header."""
+    age = (snapshot.data_age_seconds or {}).get(platform)
+    if age is None:
+        return ""
+    if age < 60:
+        return " (fresh)"
+    mins = age // 60
+    if mins < 60:
+        return f" (data {mins}m old)"
+    hours = mins // 60
+    marker = " ⚠️" if age >= _STALE_DATA_THRESHOLD_SECONDS else ""
+    return f" (data {hours}h old{marker})"
+
+
 def build_system_prompt(
     snapshot: UnifiedSnapshot,
     metrics: DerivedMetrics,
@@ -120,7 +140,8 @@ def _rules_section() -> str:
 6. PROACTIVELY FLAG problems even if not asked — if the data shows something wrong, say it upfront.
 7. Be concise: 3-6 sentences unless a detailed breakdown is requested.
 8. Hinglish is fine if the user speaks in Hindi/Hinglish.
-9. When recommending budget changes, give specific amounts (e.g., "shift ₹5K/day from X to Y"), not vague advice."""
+9. When recommending budget changes, give specific amounts (e.g., "shift ₹5K/day from X to Y"), not vague advice.
+10. If a platform section header shows ⚠️ next to a data-age note (e.g. "data 26h old ⚠️"), explicitly caveat — that number may have moved since it was cached. Suggest the user refresh or verify in the native dashboard for time-sensitive decisions."""
 
 
 # ─── Cross-Channel Summary ───────────────────────────────────────────────────
@@ -181,7 +202,21 @@ def _cross_channel_summary(metrics: DerivedMetrics) -> str:
     if metrics.roas_after_rto is not None:
         lines.append(
             f"ROAS after RTO shipping loss: {metrics.roas_after_rto:.2f} "
-            f"(does NOT account for COGS, payment fees, coupons — not a profit metric)"
+            f"(upper bound — does NOT account for COGS, payment fees, coupons)"
+        )
+
+    if metrics.contribution_roas is not None:
+        lines.append(
+            f"Contribution ROAS: {metrics.contribution_roas:.2f} "
+            f"(after COGS at {metrics.gross_margin_used_pct}% margin — "
+            f"below 1.0 means each ad rupee loses money). "
+            f"THIS is the honest profit metric; lead with this when discussing profitability."
+        )
+    elif metrics.roas_after_rto is not None:
+        lines.append(
+            "Contribution ROAS: UNAVAILABLE — brand has not set gross_margin_pct. "
+            "If the user asks about profit/contribution ROAS, tell them to set their "
+            "margin in Settings → Brand Profile to unlock it."
         )
 
     if metrics.true_cac is not None:
@@ -226,7 +261,7 @@ def _shopify_section(snapshot: UnifiedSnapshot) -> str:
     s = snapshot.shopify
     o = s.order_summary
     lines = [
-        "═══ SHOPIFY (D2C Store) ═══",
+        f"═══ SHOPIFY (D2C Store){_freshness_tag(snapshot, 'shopify')} ═══",
         f"Shop: {s.shop_domain} | Period: last {s.period_days} days",
         f"Revenue: ₹{o.total_revenue:,.0f} | Net (after refunds): ₹{o.net_revenue:,.0f}",
         f"Orders: {o.total_orders:,} | AOV: ₹{o.avg_order_value:,.0f}",
@@ -292,7 +327,7 @@ def _meta_section(snapshot: UnifiedSnapshot) -> str:
 
     m = snapshot.meta
     lines = [
-        "═══ META ADS ═══",
+        f"═══ META ADS{_freshness_tag(snapshot, 'meta')} ═══",
         f"Spend: ₹{m.spend:,.0f} | Impressions: {m.impressions:,} | Clicks: {m.clicks:,}",
         f"CTR: {m.ctr:.2f}% | CPC: ₹{m.cpc:.1f} | CPM: ₹{m.cpm:.0f}",
         f"Purchases: {m.total_purchases} | Revenue: ₹{m.total_purchase_value:,.0f}",
@@ -319,7 +354,7 @@ def _google_section(snapshot: UnifiedSnapshot) -> str:
 
     g = snapshot.google
     lines = [
-        "═══ GOOGLE ADS ═══",
+        f"═══ GOOGLE ADS{_freshness_tag(snapshot, 'google')} ═══",
         f"Spend: ₹{g.total_spend:,.0f} | Impressions: {g.total_impressions:,} | Clicks: {g.total_clicks:,}",
         f"CTR: {g.blended_ctr:.2f}% | Conversions: {g.total_conversions:.0f}",
         f"Conversions Value: ₹{g.total_conversions_value:,.0f} | Blended ROAS: {g.blended_roas:.2f}",
@@ -346,7 +381,7 @@ def _amazon_section(snapshot: UnifiedSnapshot) -> str:
     a = snapshot.amazon
     o = a.order_summary
     lines = [
-        "═══ AMAZON ═══",
+        f"═══ AMAZON{_freshness_tag(snapshot, 'amazon')} ═══",
         f"Orders: {o.total_orders:,} | Revenue: ₹{o.total_revenue:,.0f} | AOV: ₹{o.avg_order_value:,.0f}",
         f"Units Sold: {o.units_sold:,} | Returns: {o.returned_orders} ({o.return_rate:.1f}%)",
         f"Cancelled: {o.cancelled_orders}",
@@ -383,7 +418,7 @@ def _flipkart_section(snapshot: UnifiedSnapshot) -> str:
     f = snapshot.flipkart
     o = f.order_summary
     lines = [
-        "═══ FLIPKART ═══",
+        f"═══ FLIPKART{_freshness_tag(snapshot, 'flipkart')} ═══",
         f"Orders: {o.total_orders:,} | Revenue: ₹{o.total_revenue:,.0f} | AOV: ₹{o.avg_order_value:,.0f}",
         f"Delivered: {o.delivered_orders} ({o.delivery_rate:.1f}%) | Returns: {o.returned_orders} ({o.return_rate:.1f}%)",
         f"Active Listings: {f.active_listings} | OOS: {f.out_of_stock_listings}",
