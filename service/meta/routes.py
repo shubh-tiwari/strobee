@@ -19,6 +19,7 @@ from service.meta.models import (
 from service.cache import cached, invalidate
 from service.config import get_settings
 from service.db.crud import upsert_integration
+from service.reports.trigger import maybe_fire_welcome_report
 
 router = APIRouter()
 
@@ -83,6 +84,7 @@ async def meta_oauth_callback(
             account_id=account_id,
             token_expiry=datetime.now(timezone.utc) + timedelta(days=60),
         )
+        await maybe_fire_welcome_report(db, brand_id)
 
         from fastapi.responses import HTMLResponse
         frontend_url = settings.frontend_url

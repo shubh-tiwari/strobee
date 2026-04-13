@@ -18,6 +18,7 @@ from service.db.crud import (
     deactivate_integration,
 )
 from service.config import get_settings
+from service.reports.trigger import maybe_fire_welcome_report
 from service.shopify.client import ShopifyClient
 from service.meta.client import MetaAdsClient
 
@@ -160,6 +161,7 @@ async def connect_platform(
                 account_id=req.account_id,
                 token_expiry=datetime.now(timezone.utc) + timedelta(days=60),
             )
+            await maybe_fire_welcome_report(db, brand_id)
             return {"type": "connected", "platform": platform, "expires_in_days": 60}
         # Otherwise return OAuth URL
         auth_url = (
@@ -194,6 +196,7 @@ async def connect_platform(
             access_token=req.api_key,
             meta_data=req.meta_data,
         )
+        await maybe_fire_welcome_report(db, brand_id)
         return {"type": "connected", "platform": platform}
 
     # ── Shiprocket (email + password → JWT) ──────────────────────────
@@ -217,6 +220,7 @@ async def connect_platform(
             token_expiry=datetime.now(timezone.utc) + timedelta(days=10),
             meta_data={"email": req.email, "password": req.password},
         )
+        await maybe_fire_welcome_report(db, brand_id)
         return {"type": "connected", "platform": platform, "expires_in_days": 10}
 
     # ── Amazon ───────────────────────────────────────────────────────
@@ -232,6 +236,7 @@ async def connect_platform(
                 "seller_id": req.seller_id,
             },
         )
+        await maybe_fire_welcome_report(db, brand_id)
         return {"type": "connected", "platform": platform}
 
     # ── Flipkart ─────────────────────────────────────────────────────
@@ -244,6 +249,7 @@ async def connect_platform(
             refresh_token=req.client_secret,
             meta_data={"client_id": req.client_id},
         )
+        await maybe_fire_welcome_report(db, brand_id)
         return {"type": "connected", "platform": platform}
 
     # ── CSV platforms (just mark as enabled) ──────────────────────────
@@ -252,6 +258,7 @@ async def connect_platform(
             db, brand_id, platform,
             meta_data={"type": "csv_upload"},
         )
+        await maybe_fire_welcome_report(db, brand_id)
         return {"type": "connected", "platform": platform, "note": "Upload CSVs via /api/{platform}/upload/sales"}
 
     raise HTTPException(status_code=400, detail=f"Unsupported platform: {platform}")

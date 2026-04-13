@@ -44,14 +44,14 @@ export default function LandingPage() {
           Your Meta ROAS is lying.
           <br />
           <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-500">
-            We show the real numbers.
+            See the profit number.
           </span>
         </h1>
 
         <p className="text-lg md:text-xl text-slate-500 mt-6 max-w-2xl mx-auto leading-relaxed">
-          Strobdash connects your Shopify, Meta Ads, Google Ads, and Shiprocket — then tells you your
-          <strong className="text-slate-700"> true ROAS after RTO losses</strong>.
-          Weekly reports. AI chat. Zero dashboards to learn.
+          Strobdash connects your Shopify, Meta, Google, and Shiprocket — then shows your
+          <strong className="text-slate-700"> contribution ROAS</strong> after RTO, COGS,
+          and the losses no ad platform admits. AI chat. Weekly reports. No dashboard to learn.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 mt-10">
@@ -62,48 +62,58 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Problem → Solution */}
+      {/* Worked example — the punch */}
       <section className="bg-slate-50 px-6 md:px-12 py-20">
-        <div className="max-w-5xl mx-auto">
-          <h2 className="text-center text-2xl md:text-3xl font-bold text-slate-900 mb-12">
-            Every tool shows you data in silos. <br className="hidden md:block" />
-            <span className="text-slate-400">We connect the dots.</span>
+        <div className="max-w-3xl mx-auto">
+          <h2 className="text-center text-2xl md:text-3xl font-bold text-slate-900 mb-3">
+            Same campaign. Three different numbers.
           </h2>
+          <p className="text-center text-slate-500 mb-10">
+            Here&apos;s what actually happens to ₹1 of Meta ad spend on a 35%-margin D2C brand.
+          </p>
 
-          <div className="grid md:grid-cols-3 gap-6">
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <div className="w-10 h-10 rounded-lg bg-red-50 flex items-center justify-center text-lg mb-4">
-                🎯
+          <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div className="divide-y divide-slate-100">
+              <div className="flex items-center justify-between px-6 py-5">
+                <div>
+                  <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">Meta Ads dashboard says</div>
+                  <div className="text-sm text-slate-600 mt-1">Purchase ROAS (what Meta attributes)</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-3xl font-extrabold text-green-600">2.6</div>
+                  <div className="text-[11px] font-semibold text-green-700 uppercase">Looks healthy</div>
+                </div>
               </div>
-              <h3 className="font-bold text-slate-900 mb-2">True ROAS</h3>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                Meta says your ROAS is 2.6. After Xpressbees RTO losses, it&apos;s actually 1.4.
-                We factor in shipping losses that no ad platform shows you.
-              </p>
+              <div className="flex items-center justify-between px-6 py-5 bg-amber-50/50">
+                <div>
+                  <div className="text-xs font-semibold text-amber-700 uppercase tracking-wider">After Xpressbees RTO losses</div>
+                  <div className="text-sm text-slate-600 mt-1">ROAS after wasted forward + return shipping</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-3xl font-extrabold text-amber-600">1.4</div>
+                  <div className="text-[11px] font-semibold text-amber-700 uppercase">Not the healthy part</div>
+                </div>
+              </div>
+              <div className="flex items-center justify-between px-6 py-5 bg-red-50/60">
+                <div>
+                  <div className="text-xs font-semibold text-red-700 uppercase tracking-wider">At your 35% gross margin</div>
+                  <div className="text-sm text-slate-600 mt-1">Contribution ROAS — the actual profit number</div>
+                </div>
+                <div className="text-right">
+                  <div className="text-3xl font-extrabold text-red-600">0.49</div>
+                  <div className="text-[11px] font-semibold text-red-700 uppercase">Losing money</div>
+                </div>
+              </div>
             </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center text-lg mb-4">
-                📊
-              </div>
-              <h3 className="font-bold text-slate-900 mb-2">Monday Morning Report</h3>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                Every Monday, your inbox gets a pulse check — what&apos;s broken, what&apos;s working,
-                and exactly what to fix this week. In plain English or Hinglish.
-              </p>
-            </div>
-
-            <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
-              <div className="w-10 h-10 rounded-lg bg-indigo-50 flex items-center justify-center text-lg mb-4">
-                💬
-              </div>
-              <h3 className="font-bold text-slate-900 mb-2">Ask Anything</h3>
-              <p className="text-sm text-slate-500 leading-relaxed">
-                &quot;Mera COD return rate zyada hai — kya karun?&quot; Ask in Hindi, English, or Hinglish.
-                Get specific, actionable advice with real numbers.
-              </p>
+            <div className="px-6 py-4 bg-slate-900 text-white text-sm">
+              Translation: you&apos;re <strong className="text-amber-400">burning ₹51</strong> on every ₹100 of Meta spend.
+              And Meta&apos;s dashboard said you were printing money.
             </div>
           </div>
+
+          <p className="text-center text-xs text-slate-400 mt-6">
+            Strobdash pulls the numbers from all four platforms, runs the math, and tells you which campaigns are quietly bleeding — in plain English or Hinglish.
+          </p>
         </div>
       </section>
 
@@ -159,89 +169,62 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* Pricing */}
+      {/* Pricing — one plan, one decision */}
       <section className="px-6 md:px-12 py-20" id="pricing">
-        <div className="max-w-5xl mx-auto text-center">
-          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">Simple pricing</h2>
-          <p className="text-slate-500 mb-12">Less than your cheapest intern. Smarter than your most expensive analyst.</p>
+        <div className="max-w-3xl mx-auto text-center">
+          <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">One plan. No tiering games.</h2>
+          <p className="text-slate-500 mb-12">
+            Less than your cheapest intern. Smarter than your most expensive analyst.
+          </p>
 
-          <div className="grid md:grid-cols-3 gap-5 max-w-4xl mx-auto">
-            {/* Starter */}
-            <div className="bg-white rounded-2xl border-2 border-amber-300 p-7 text-left relative">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2 bg-amber-400 text-slate-900 text-[10px] font-bold px-3 py-0.5 rounded-full uppercase">Most Popular</div>
-              <div className="text-sm font-semibold text-amber-600 uppercase tracking-wider">Starter</div>
-              <div className="mt-2">
-                <span className="text-3xl font-extrabold text-slate-900">₹1,000</span>
-                <span className="text-slate-400 text-sm">/month</span>
+          <div className="bg-slate-900 rounded-2xl p-8 md:p-10 text-left relative overflow-hidden max-w-md mx-auto">
+            <div className="absolute top-0 right-0 w-40 h-40 bg-gradient-to-br from-amber-400/20 to-orange-500/20 blur-2xl rounded-full -translate-y-1/2 translate-x-1/2" />
+            <div className="relative">
+              <div className="flex items-baseline justify-between">
+                <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Pro</div>
+                <div className="text-[10px] font-bold text-amber-400 bg-amber-400/10 border border-amber-400/30 rounded-full px-2.5 py-0.5 uppercase tracking-wide">
+                  14-day free trial
+                </div>
               </div>
-              <p className="text-xs text-slate-400 mt-1">Weekly pulse on autopilot</p>
-              <ul className="mt-5 space-y-2.5">
-                {["Weekly AI-powered reports", "Cross-channel true ROAS", "Smart alerts + actions", "All platform integrations", "Report history"].map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-sm text-slate-600">
-                    <svg width="14" height="14" viewBox="0 0 16 16" className="text-green-500 shrink-0">
+              <div className="mt-3">
+                <span className="text-4xl md:text-5xl font-extrabold text-white">₹3,000</span>
+                <span className="text-slate-400 text-sm ml-1">/month</span>
+              </div>
+              <p className="text-sm text-slate-500 mt-2">Your AI growth co-pilot. Everything included.</p>
+
+              <ul className="mt-6 space-y-2.5">
+                {[
+                  "Contribution ROAS — the honest profit number",
+                  "Weekly AI pulse report, every Monday morning",
+                  "Unlimited AI chat (English + Hinglish)",
+                  "Cross-channel alerts tuned to your category",
+                  "All integrations: Shopify, Meta, Google, Shiprocket, Amazon, Flipkart, Blinkit, Zepto",
+                  "Priority support",
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-2.5 text-sm text-slate-300">
+                    <svg width="14" height="14" viewBox="0 0 16 16" className="text-amber-400 shrink-0 mt-0.5">
                       <path d="M13.5 4.5L6 12L2.5 8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
-                    {f}
+                    <span>{f}</span>
                   </li>
                 ))}
               </ul>
-              <Link href="/login?mode=signup" className="block mt-7 text-center py-2.5 bg-amber-400 rounded-xl text-sm font-bold text-slate-900 hover:bg-amber-300 transition-colors">
+
+              <Link href="/login?mode=signup" className="block mt-8 text-center py-3 bg-amber-400 rounded-xl text-sm font-bold text-slate-900 hover:bg-amber-300 transition-colors">
                 Start 14-Day Free Trial
               </Link>
-              <p className="text-center text-[11px] text-slate-400 mt-2">No credit card required</p>
-            </div>
-
-            {/* Pro */}
-            <div className="bg-slate-900 rounded-2xl p-7 text-left">
-              <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Pro</div>
-              <div className="mt-2">
-                <span className="text-3xl font-extrabold text-white">₹3,000</span>
-                <span className="text-slate-400 text-sm">/month</span>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">Your AI growth co-pilot</p>
-              <ul className="mt-5 space-y-2.5">
-                {["Everything in Starter", "Unlimited AI chat", "English + Hinglish support", "Deep-dive analysis (Sonnet)", "Priority support"].map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-sm text-slate-300">
-                    <svg width="14" height="14" viewBox="0 0 16 16" className="text-amber-400 shrink-0">
-                      <path d="M13.5 4.5L6 12L2.5 8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <Link href="/login?mode=signup" className="block mt-7 text-center py-2.5 bg-white rounded-xl text-sm font-bold text-slate-900 hover:bg-slate-100 transition-colors">
-                Start 14-Day Free Trial
-              </Link>
-              <p className="text-center text-[11px] text-slate-500 mt-2">No credit card required</p>
-            </div>
-
-            {/* Enterprise */}
-            <div className="bg-white rounded-2xl border border-slate-200 p-7 text-left">
-              <div className="text-sm font-semibold text-slate-400 uppercase tracking-wider">Enterprise</div>
-              <div className="mt-2">
-                <span className="text-3xl font-extrabold text-slate-900">Custom</span>
-              </div>
-              <p className="text-xs text-slate-400 mt-1">For growth teams &amp; agencies</p>
-              <ul className="mt-5 space-y-2.5">
-                {["Everything in Pro", "Multiple team seats", "Custom report templates", "Competitor tracking", "Dedicated Slack channel", "Quarterly strategy call"].map((f) => (
-                  <li key={f} className="flex items-center gap-2 text-sm text-slate-600">
-                    <svg width="14" height="14" viewBox="0 0 16 16" className="text-green-500 shrink-0">
-                      <path d="M13.5 4.5L6 12L2.5 8.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                    </svg>
-                    {f}
-                  </li>
-                ))}
-              </ul>
-              <a href="mailto:hello@strobdash.com?subject=Enterprise Plan Inquiry"
-                className="block mt-7 text-center py-2.5 border-2 border-slate-200 rounded-xl text-sm font-semibold text-slate-700 hover:border-slate-300 transition-colors">
-                Talk to Us
-              </a>
-              <p className="text-center text-[11px] text-slate-400 mt-2">We&apos;ll get back within 24 hours</p>
+              <p className="text-center text-[11px] text-slate-500 mt-2">
+                Full access. No credit card. Cancel anytime.
+              </p>
             </div>
           </div>
 
           <p className="text-sm text-slate-400 mt-8">
-            Every signup gets 14 days of full Pro access. No credit card. No catch.
+            Agency or team with custom needs?{" "}
+            <a href="mailto:hello@strobdash.com?subject=Team%20plan%20inquiry" className="text-slate-600 font-semibold hover:text-slate-900 underline decoration-dotted">
+              Email us
+            </a>{" "}
+            — we&apos;ll reply within 24 hours.
           </p>
         </div>
       </section>

@@ -52,6 +52,8 @@ export default function SettingsPage() {
   const [reportFrequency, setReportFrequency] = useState("weekly");
   const [extraEmails, setExtraEmails] = useState("");
   const [reportSaved, setReportSaved] = useState(false);
+  const [reportGenerating, setReportGenerating] = useState(false);
+  const [reportGenerateStatus, setReportGenerateStatus] = useState<string>("");
 
   // Delete account
   const [showDelete, setShowDelete] = useState(false);
@@ -106,6 +108,28 @@ export default function SettingsPage() {
       setReportSaved(true);
       setTimeout(() => setReportSaved(false), 3000);
     } catch {}
+  }
+
+  async function generateReportNow() {
+    setReportGenerating(true);
+    setReportGenerateStatus("");
+    try {
+      const result = await apiJSON<{ status: string; recipients?: string[] }>(
+        "/api/reports/generate-now",
+        { method: "POST" },
+      );
+      if (result.status === "sent") {
+        setReportGenerateStatus(`Sent to ${result.recipients?.join(", ") || "your email"}`);
+      } else {
+        setReportGenerateStatus("Saved — email send may have failed, check your inbox");
+      }
+    } catch (e: any) {
+      // apiJSON throws with message from backend for 4xx/5xx
+      setReportGenerateStatus(e?.message || "Failed to generate report");
+    } finally {
+      setReportGenerating(false);
+      setTimeout(() => setReportGenerateStatus(""), 8000);
+    }
   }
 
   async function handleDeleteAccount() {
@@ -274,10 +298,23 @@ export default function SettingsPage() {
               <p className="text-[11px] text-slate-400 mt-1">Comma-separated. Reports also go to your login email.</p>
             </div>
 
-            <button onClick={saveReportSettings}
-              className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors">
-              {reportSaved ? "Saved!" : "Save Changes"}
-            </button>
+            <div className="flex items-center gap-2 flex-wrap">
+              <button onClick={saveReportSettings}
+                className="px-4 py-2 bg-slate-900 text-white text-xs font-semibold rounded-lg hover:bg-slate-800 transition-colors">
+                {reportSaved ? "Saved!" : "Save Changes"}
+              </button>
+              <button
+                onClick={generateReportNow}
+                disabled={reportGenerating}
+                className="px-4 py-2 border-2 border-amber-300 text-amber-700 text-xs font-semibold rounded-lg hover:bg-amber-50 transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                title="Pull fresh data and email a report now (limited to once per 6 hours)"
+              >
+                {reportGenerating ? "Generating…" : "Generate report now"}
+              </button>
+              {reportGenerateStatus && (
+                <span className="text-[11px] text-slate-500">{reportGenerateStatus}</span>
+              )}
+            </div>
           </div>
         </div>
 

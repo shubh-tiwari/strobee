@@ -9,6 +9,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from service.database import get_db
 from service.auth.deps import get_current_brand
 from service.db.crud import get_brand_by_id, list_reports, get_report_by_id
+from service.reports.trigger import (
+    check_manual_cooldown,
+    mark_manual_generated,
+    run_and_send_report,
+)
 
 router = APIRouter()
 
@@ -78,6 +83,46 @@ async def update_report_settings(
     await db.commit()
 
     return {"status": "ok"}
+
+
+@router.post("/reports/generate-now")
+async def generate_report_now(
+    brand_id: str = Depends(get_current_brand),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    On-demand report generation. Synchronous — takes ~5–20 seconds (Haiku +
+    renderer). Rate-limited per brand to one per 6 hours so users can't hammer
+    the LLM by mashing the button. Expired-plan users get 402 not 429 so the
+    frontend can distinguish "upgrade needed" from "wait a bit."
+    """
+    brand = await get_brand_by_id(db, brand_id)
+    if not brand:
+        raise HTTPException(status_code=404, detail="Brand not found")
+
+    cooldown = await check_manual_cooldown(brand_id)
+    if cooldown is not None:
+        hours = cooldown // 3600
+        minutes = (cooldown % 3600) // 60
+        wait = f"{hours}h {minutes}m" if hours else f"{minutes}m"
+        raise HTTPException(
+            status_code=429,
+            detail=f"Report generated recently. Try again in {wait}.",
+        )
+
+    result = await run_and_send_report(brand_id)
+    if result["status"] == "skipped":
+        reason = result.get("reason")
+        if reason == "plan_disabled":
+            raise HTTPException(
+                status_code=402,
+                detail="Your plan doesn't include reports. Upgrade to Pro to enable.",
+            )
+        # Any other skip reason (report_disabled toggle, brand_not_found)
+        raise HTTPException(status_code=400, detail=f"Cannot generate report: {reason}")
+
+    await mark_manual_generated(brand_id)
+    return result
 
 
 @router.get("/reports/{report_id}")

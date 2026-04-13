@@ -111,20 +111,13 @@ export default function ChatPage() {
               <>
                 <span>Trial ended — upgrade to keep going</span>
                 <span className="text-amber-600 font-semibold cursor-pointer hover:text-amber-700">
-                  Reports ₹1,000/mo · Reports + Chat ₹3,000/mo
+                  Pro ₹3,000/mo
                 </span>
               </>
             ) : plan.plan === "trial" ? (
               <>
                 <span>Trial — {plan.trial_days_left ?? 0} days left</span>
                 <span className="text-slate-400">Full access</span>
-              </>
-            ) : plan.plan === "starter" ? (
-              <>
-                <span>Starter plan — weekly reports</span>
-                <span className="text-amber-600 font-semibold cursor-pointer hover:text-amber-700">
-                  Upgrade to Pro for chat (₹3,000/mo)
-                </span>
               </>
             ) : (
               <span>Pro plan <span className="text-slate-400">— unlimited</span></span>

@@ -66,12 +66,18 @@ async def shopify_oauth_callback(
 
         if integration:
             # Save the real token
+            brand_id = str(integration.brand_id)
             await upsert_integration(
-                db, str(integration.brand_id), "shopify",
+                db, brand_id, "shopify",
                 access_token=access_token,
                 shop_domain=shop,
                 meta_data={"pending_oauth": False},
             )
+            # Welcome-report trigger: Shopify OAuth just completed, so check if
+            # this brand now has enough platforms connected to warrant a first
+            # report (handled lazily in the background task).
+            from service.reports.trigger import maybe_fire_welcome_report
+            await maybe_fire_welcome_report(db, brand_id)
 
         # Register order webhook for cache invalidation
         settings = get_settings()

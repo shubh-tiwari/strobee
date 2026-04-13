@@ -9,6 +9,7 @@ from service.database import get_db
 from service.config import get_settings
 from service.auth.deps import get_current_brand
 from service.db.crud import upsert_integration
+from service.reports.trigger import maybe_fire_welcome_report
 from service.google.client import GoogleAdsClient
 from service.google.models import (
     GoogleConnectRequest,
@@ -58,6 +59,7 @@ async def google_oauth_callback(
             access_token=token_resp.access_token,
             refresh_token=token_resp.refresh_token,
         )
+        await maybe_fire_welcome_report(db, brand_id)
 
         # Close popup and refresh parent
         from fastapi.responses import HTMLResponse
