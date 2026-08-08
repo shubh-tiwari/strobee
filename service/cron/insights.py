@@ -14,6 +14,8 @@ from service.cache import get_redis
 from service.chat.aggregator import fetch_unified_snapshot, load_prev_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
+from service.plans import resolve_plan
+from service.agents.chief_of_staff import run_standup
 
 logger = logging.getLogger("strobee.cron.insights")
 
@@ -50,7 +52,7 @@ async def precompute_all_brands():
                 await _persist_platform_snapshots(db, brand_id, snapshot)
 
                 # 6A: load ~7d-ago snapshot for WoW trend detection. None on new brands.
-                prev_snapshot = await load_prev_unified_snapshot(db, brand_id, days_ago=7)
+                prev_snapshot = await load_prev_unified_snapshot(brand_id, db, days_ago=7)
 
                 metrics = compute_derived_metrics(snapshot, brand=brand)
                 alerts = generate_alerts(
@@ -70,6 +72,19 @@ async def precompute_all_brands():
                     ex=7 * 3600,  # 7 hours TTL (slightly longer than refresh interval)
                 )
                 logger.info(f"Pre-computed insights for brand {brand_id}")
+
+                # Chief-of-Staff standup — paying brands only (makes an Opus call
+                # via the Attribution Analyst). Isolated in its own try so a synth
+                # failure never affects the precompute already cached above.
+                if resolve_plan(brand.plan) in ("pro", "trial"):
+                    try:
+                        standup = await run_standup(db, brand, snapshot, metrics, alerts)
+                        logger.info(
+                            f"Standup for brand {brand_id}: {standup.open_task_count} open, "
+                            f"{standup.critical_count} critical"
+                        )
+                    except Exception as e:
+                        logger.warning(f"Standup failed for brand {brand_id}: {e}")
             except Exception as e:
                 logger.warning(f"Precompute failed for brand {brand_id}: {e}")
 

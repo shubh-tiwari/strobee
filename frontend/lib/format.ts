@@ -27,7 +27,7 @@ export function severityColor(severity: string) {
     case "warning":
       return { bg: "bg-amber-50", text: "text-amber-700", border: "border-amber-200", badge: "bg-amber-100 text-amber-700" };
     default:
-      return { bg: "bg-blue-50", text: "text-blue-700", border: "border-blue-200", badge: "bg-blue-100 text-blue-700" };
+      return { bg: "bg-accent/10", text: "text-accent", border: "border-accent/20", badge: "bg-accent/15 text-accent" };
   }
 }
 

@@ -1,29 +1,80 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-body {
-  font-family: "Inter", system-ui, sans-serif;
-  background: #f1f5f9;
-  color: #1e293b;
+/* ── Sage · Strobee design tokens ─────────────────────────────────────────
+   Semantic tokens (use these in new/reworked UI):
+   bg-canvas / bg-surface, text-ink / text-muted, border-line,
+   bg-accent / text-accent (deep sage green), bg-clay / text-clay (warm action),
+   rounded-card. Status colors (red/amber) stay Tailwind built-ins.
+
+   PLUS a palette remap below: the app already uses `slate` (neutrals) and
+   `indigo` (accent) heavily across older screens/components. Remapping those
+   scales to the Sage family recolors the whole app cohesively without touching
+   every file. New code should still prefer the semantic tokens above.        */
+@theme {
+  --color-canvas: #edefe9;        /* page ground */
+  --color-surface: #f8f9f4;       /* cards / raised */
+  --color-line: #dce1d5;          /* borders / hairlines */
+  --color-ink: #232820;           /* primary text */
+  --color-muted: #6e756a;         /* secondary text */
+  --color-accent: #3e6b54;        /* deep sage green — primary */
+  --color-accent-strong: #33593f;
+  --color-clay: #b07156;          /* warm clay — action / secondary */
+  --color-clay-strong: #9c6049;
+  --radius-card: 1rem;            /* 16px — the calm, generous card radius */
+
+  /* Neutral remap — `slate` → sage-tinted warm gray-green */
+  --color-slate-50:  #f6f7f3;
+  --color-slate-100: #edefe9;
+  --color-slate-200: #dbe0d4;
+  --color-slate-300: #c3ccbb;
+  --color-slate-400: #99a493;
+  --color-slate-500: #6e756a;
+  --color-slate-600: #565c52;
+  --color-slate-700: #414640;
+  --color-slate-800: #2f342c;
+  --color-slate-900: #232820;
+  --color-slate-950: #171a15;
+
+  /* Accent remap — `indigo` → sage green (older screens use indigo for accents) */
+  --color-indigo-50:  #eaf1ec;
+  --color-indigo-100: #d7e4dc;
+  --color-indigo-200: #b9d1c3;
+  --color-indigo-300: #90b7a0;
+  --color-indigo-400: #5f9077;
+  --color-indigo-500: #3e6b54;
+  --color-indigo-600: #33593f;
+  --color-indigo-700: #2b4a34;
+  --color-indigo-800: #243c2b;
+  --color-indigo-900: #1e3124;
+  --color-indigo-950: #101c14;
 }
 
-::-webkit-scrollbar {
-  width: 4px;
+body {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Helvetica Neue", sans-serif;
+  background: var(--color-canvas);
+  color: var(--color-ink);
 }
-::-webkit-scrollbar-track {
-  background: transparent;
+
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-line); border-radius: 99px; }
+
+/* ── Pulse signature — "the pulse of your brand" ──────────────────────────── */
+.pulse-line { color: var(--color-accent); display: block; }
+.pulse-line polyline {
+  fill: none; stroke: currentColor; stroke-width: 2.5;
+  stroke-linecap: round; stroke-linejoin: round;
 }
-::-webkit-scrollbar-thumb {
-  background: #cbd5e1;
-  border-radius: 99px;
+@media (prefers-reduced-motion: no-preference) {
+  .pulse-line polyline {
+    stroke-dasharray: 320; stroke-dashoffset: 320;
+    animation: pulse-draw 2.2s ease-out forwards;
+  }
+  @keyframes pulse-draw { to { stroke-dashoffset: 0; } }
 }
 
 @keyframes bounce-dot {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-4px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
 }

@@ -67,9 +67,12 @@ import service.db.models  # noqa: F401
 # ── Public routes (no auth) ──────────────────────────────────────────────────
 from service.auth.routes import router as auth_router
 from service.mock.routes import router as mock_router
+from service.scout.routes import router as scout_router
 
 app.include_router(auth_router, prefix="/auth", tags=["Auth"])
 app.include_router(mock_router, prefix="/api/mock", tags=["Mock"])
+# Public Market Scout lead magnet — no auth (email-gated + rate-limited internally).
+app.include_router(scout_router, prefix="/api/scout", tags=["Scout (public)"])
 
 # ── Protected routes ─────────────────────────────────────────────────────────
 from service.integrations.routes import router as integrations_router
@@ -82,6 +85,7 @@ from service.zepto.routes import router as zepto_router
 from service.blinkit.routes import router as blinkit_router
 from service.logistics.routes import router as logistics_router
 from service.chat.routes import router as chat_router
+from service.agents.routes import router as agents_router
 from service.unified.routes import router as unified_router
 from service.billing.routes import router as billing_router
 from service.reports.routes import router as reports_router
@@ -97,6 +101,7 @@ app.include_router(zepto_router, prefix="/api/zepto", tags=["Zepto"])
 app.include_router(blinkit_router, prefix="/api/blinkit", tags=["Blinkit"])
 app.include_router(logistics_router, prefix="/api/logistics", tags=["Logistics"])
 app.include_router(chat_router, prefix="/api/chat", tags=["Chat"])
+app.include_router(agents_router, prefix="/api/agents", tags=["Agents"])
 app.include_router(unified_router, prefix="/api/unified", tags=["Unified"])
 app.include_router(billing_router, prefix="/api/billing", tags=["Billing"])
 app.include_router(reports_router, prefix="/api", tags=["Reports"])

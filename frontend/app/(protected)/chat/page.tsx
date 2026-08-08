@@ -11,13 +11,15 @@ import { useSSE } from "@/lib/hooks/useSSE";
 import { useUnified } from "@/lib/hooks/useUnified";
 import { useConversations } from "@/lib/hooks/useConversations";
 import { usePlan } from "@/lib/hooks/usePlan";
-import type { ChatMessage as ChatMsgType } from "@/lib/types";
+import type { ChatMessage as ChatMsgType, TaskAction } from "@/lib/types";
+import Link from "next/link";
 
 export default function ChatPage() {
   const [messages, setMessages] = useState<ChatMsgType[]>([]);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [streaming, setStreaming] = useState(false);
   const [limitReached, setLimitReached] = useState(false);
+  const [taskActions, setTaskActions] = useState<TaskAction[]>([]);
   const bottomRef = useRef<HTMLDivElement>(null);
   const { send } = useSSE();
   const { data: unified } = useUnified(30);
@@ -31,6 +33,7 @@ export default function ChatPage() {
   const handleSend = useCallback(
     (text: string) => {
       setLimitReached(false);
+      setTaskActions([]);
       const userMsg: ChatMsgType = { role: "user", content: text };
       setMessages((prev) => [...prev, userMsg]);
       setStreaming(true);
@@ -52,6 +55,7 @@ export default function ChatPage() {
             return updated;
           });
         },
+        onTaskAction: (a) => setTaskActions((prev) => [...prev, a]),
         onDone: () => {
           setStreaming(false);
           refetchConvos();
@@ -185,6 +189,29 @@ export default function ChatPage() {
           {messages.map((msg, i) => (
             <ChatMessage key={i} role={msg.role} content={msg.content} />
           ))}
+
+          {taskActions.length > 0 && (
+            <div className="self-start max-w-md w-full rounded-2xl border border-accent/30 bg-accent/5 px-3.5 py-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-accent mb-1.5">
+                ✓ Updated your Desk
+              </div>
+              <ul className="space-y-1">
+                {taskActions.map((a, i) => (
+                  <li key={i} className="text-xs text-ink">
+                    <span className="font-medium">{a.title}</span>
+                    {a.assignee && <span className="text-muted"> → {a.assignee.replace(/_/g, " ")}</span>}
+                    {a.schedule && <span className="text-muted"> · {a.schedule}</span>}
+                    {(a.action === "done" || a.action === "dismissed") && (
+                      <span className="text-muted"> · {a.action}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Link href="/desk" className="inline-block mt-1.5 text-[11px] font-semibold text-accent hover:text-accent-strong">
+                Open The Desk →
+              </Link>
+            </div>
+          )}
 
           {streaming && messages[messages.length - 1]?.role !== "assistant" && (
             <BouncingDots />

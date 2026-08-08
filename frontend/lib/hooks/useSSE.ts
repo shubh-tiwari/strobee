@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useRef } from "react";
 import { getAccessToken } from "../auth";
-import type { ChatSSEEvent } from "../types";
+import type { ChatSSEEvent, TaskAction } from "../types";
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
@@ -10,6 +10,7 @@ interface SSECallbacks {
   onAlerts?: (count: number, critical: number) => void;
   onModel?: (model: string) => void;
   onText?: (chunk: string) => void;
+  onTaskAction?: (action: TaskAction) => void;
   onDone?: () => void;
   onError?: (msg: string) => void;
 }
@@ -91,6 +92,14 @@ export function useSSE() {
                   break;
                 case "text":
                   callbacks.onText?.(event.content || "");
+                  break;
+                case "task_action":
+                  callbacks.onTaskAction?.({
+                    action: event.action || "created",
+                    title: event.title || "",
+                    assignee: event.assignee,
+                    schedule: event.schedule,
+                  });
                   break;
                 case "error":
                   callbacks.onError?.(event.content || "Unknown error");

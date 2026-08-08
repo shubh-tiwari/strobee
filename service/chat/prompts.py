@@ -33,6 +33,26 @@ def _freshness_tag(snapshot: UnifiedSnapshot, platform: str) -> str:
     return f" (data {hours}h old{marker})"
 
 
+def _freshness_section(snapshot: UnifiedSnapshot) -> str:
+    """Consolidated per-platform data-age note.
+
+    Kept OUT of the cached prefix because ages tick upward every request; the
+    inline section headers stay static so the grounded prompt is byte-identical
+    across turns of a conversation and can be prompt-cached.
+    """
+    ages = snapshot.data_age_seconds or {}
+    entries = []
+    for platform, age in ages.items():
+        if age is None:
+            continue
+        tag = _freshness_tag(snapshot, platform).strip()
+        if tag:
+            entries.append(f"  • {platform}: {tag}")
+    if not entries:
+        return ""
+    return "═══ DATA FRESHNESS ═══\n" + "\n".join(entries)
+
+
 def build_system_prompt(
     snapshot: UnifiedSnapshot,
     metrics: DerivedMetrics,
@@ -46,7 +66,24 @@ def build_system_prompt(
     Claude applies the correct thresholds conversationally. Without it, Claude
     falls back to the generic India benchmarks at the bottom.
     """
-    sections = [
+    stable, freshness = _assemble_sections(snapshot, metrics, alerts, brand)
+    return "\n\n".join(p for p in (stable, freshness) if p)
+
+
+def _assemble_sections(
+    snapshot: UnifiedSnapshot,
+    metrics: DerivedMetrics,
+    alerts: list[Alert],
+    brand: Optional[Brand] = None,
+) -> tuple[str, str]:
+    """Return (stable_text, freshness_text).
+
+    `stable_text` depends only on the brand + the precomputed snapshot (shared
+    within the ~7h cache window), so it is byte-identical across turns of a
+    conversation and can be sent as a prompt-cached block. `freshness_text` is
+    the only per-request-volatile part (data ages tick up) — kept out of cache.
+    """
+    stable = [
         _identity_section(brand),
         _brand_context_section(brand),
         _rules_section(),
@@ -65,7 +102,32 @@ def build_system_prompt(
         _india_context(),
     ]
     # Filter out any empty sections (e.g. brand context when brand is None)
-    return "\n\n".join(s for s in sections if s)
+    stable_text = "\n\n".join(s for s in stable if s)
+    return stable_text, _freshness_section(snapshot)
+
+
+def build_cached_system(
+    snapshot: UnifiedSnapshot,
+    metrics: DerivedMetrics,
+    alerts: list[Alert],
+    brand: Optional[Brand] = None,
+) -> list[dict]:
+    """System prompt as Anthropic content blocks for prompt caching.
+
+    Block 1 (large, stable grounded prompt) carries `cache_control` so multi-turn
+    conversations re-read it from cache instead of re-billing the full prompt every
+    turn. Block 2 is the small volatile freshness note (uncached). Caching is
+    per-model and per-prefix; a brand with little data may fall under the model's
+    minimum cacheable size and simply won't cache (no error, no harm). Single-turn
+    conversations pay a ~1.25x write with no read — the win is in multi-turn chats.
+    """
+    stable, freshness = _assemble_sections(snapshot, metrics, alerts, brand)
+    blocks: list[dict] = [
+        {"type": "text", "text": stable, "cache_control": {"type": "ephemeral"}}
+    ]
+    if freshness:
+        blocks.append({"type": "text", "text": freshness})
+    return blocks
 
 
 # ─── Identity & Rules ────────────────────────────────────────────────────────
@@ -141,7 +203,7 @@ def _rules_section() -> str:
 7. Be concise: 3-6 sentences unless a detailed breakdown is requested.
 8. Hinglish is fine if the user speaks in Hindi/Hinglish.
 9. When recommending budget changes, give specific amounts (e.g., "shift ₹5K/day from X to Y"), not vague advice.
-10. If a platform section header shows ⚠️ next to a data-age note (e.g. "data 26h old ⚠️"), explicitly caveat — that number may have moved since it was cached. Suggest the user refresh or verify in the native dashboard for time-sensitive decisions."""
+10. Check the DATA FRESHNESS section at the end: if any platform is flagged ⚠️ (data ≥24h old), explicitly caveat answers on it — that number may have moved since it was cached — and suggest the user refresh or verify in the native dashboard for time-sensitive decisions."""
 
 
 # ─── Cross-Channel Summary ───────────────────────────────────────────────────
@@ -261,7 +323,7 @@ def _shopify_section(snapshot: UnifiedSnapshot) -> str:
     s = snapshot.shopify
     o = s.order_summary
     lines = [
-        f"═══ SHOPIFY (D2C Store){_freshness_tag(snapshot, 'shopify')} ═══",
+        "═══ SHOPIFY (D2C Store) ═══",
         f"Shop: {s.shop_domain} | Period: last {s.period_days} days",
         f"Revenue: ₹{o.total_revenue:,.0f} | Net (after refunds): ₹{o.net_revenue:,.0f}",
         f"Orders: {o.total_orders:,} | AOV: ₹{o.avg_order_value:,.0f}",
@@ -327,7 +389,7 @@ def _meta_section(snapshot: UnifiedSnapshot) -> str:
 
     m = snapshot.meta
     lines = [
-        f"═══ META ADS{_freshness_tag(snapshot, 'meta')} ═══",
+        "═══ META ADS ═══",
         f"Spend: ₹{m.spend:,.0f} | Impressions: {m.impressions:,} | Clicks: {m.clicks:,}",
         f"CTR: {m.ctr:.2f}% | CPC: ₹{m.cpc:.1f} | CPM: ₹{m.cpm:.0f}",
         f"Purchases: {m.total_purchases} | Revenue: ₹{m.total_purchase_value:,.0f}",
@@ -354,7 +416,7 @@ def _google_section(snapshot: UnifiedSnapshot) -> str:
 
     g = snapshot.google
     lines = [
-        f"═══ GOOGLE ADS{_freshness_tag(snapshot, 'google')} ═══",
+        "═══ GOOGLE ADS ═══",
         f"Spend: ₹{g.total_spend:,.0f} | Impressions: {g.total_impressions:,} | Clicks: {g.total_clicks:,}",
         f"CTR: {g.blended_ctr:.2f}% | Conversions: {g.total_conversions:.0f}",
         f"Conversions Value: ₹{g.total_conversions_value:,.0f} | Blended ROAS: {g.blended_roas:.2f}",
@@ -381,7 +443,7 @@ def _amazon_section(snapshot: UnifiedSnapshot) -> str:
     a = snapshot.amazon
     o = a.order_summary
     lines = [
-        f"═══ AMAZON{_freshness_tag(snapshot, 'amazon')} ═══",
+        "═══ AMAZON ═══",
         f"Orders: {o.total_orders:,} | Revenue: ₹{o.total_revenue:,.0f} | AOV: ₹{o.avg_order_value:,.0f}",
         f"Units Sold: {o.units_sold:,} | Returns: {o.returned_orders} ({o.return_rate:.1f}%)",
         f"Cancelled: {o.cancelled_orders}",
@@ -418,7 +480,7 @@ def _flipkart_section(snapshot: UnifiedSnapshot) -> str:
     f = snapshot.flipkart
     o = f.order_summary
     lines = [
-        f"═══ FLIPKART{_freshness_tag(snapshot, 'flipkart')} ═══",
+        "═══ FLIPKART ═══",
         f"Orders: {o.total_orders:,} | Revenue: ₹{o.total_revenue:,.0f} | AOV: ₹{o.avg_order_value:,.0f}",
         f"Delivered: {o.delivered_orders} ({o.delivery_rate:.1f}%) | Returns: {o.returned_orders} ({o.return_rate:.1f}%)",
         f"Active Listings: {f.active_listings} | OOS: {f.out_of_stock_listings}",

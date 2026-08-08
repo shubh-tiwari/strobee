@@ -20,10 +20,11 @@ from service.chat.models import ChatRequest, BrandSnapshot, UnifiedSnapshot, Der
 from service.chat.aggregator import fetch_unified_snapshot, load_prev_unified_snapshot
 from service.chat.metrics import compute_derived_metrics
 from service.chat.recommendations import generate_alerts
-from service.chat.prompts import build_system_prompt
+from service.chat.prompts import build_cached_system
 from service.chat.ratelimit import check_chat_limit
 from service.chat.router import pick_model
 from service.chat.question_cache import classify_question, generate_cached_answer
+from service.chat.task_tools import TASK_TOOLS, TASK_TOOL_GUIDANCE, run_task_tool
 from service.db.crud import (
     get_brand_by_id,
     get_or_create_conversation,
@@ -99,9 +100,12 @@ async def chat(
         model = pick_model(req.message, brand.plan or "free", settings)
         yield f"data: {json.dumps({'type': 'model', 'model': model})}\n\n"
 
-        # 5. Build system prompt (brand threaded through for category/tier-aware reasoning)
+        # 5. Build system prompt as cached blocks — the large stable grounded prefix
+        # is prompt-cached so multi-turn conversations don't re-bill it every turn.
         prompt_brand = await get_brand_by_id(db, brand_id)
-        system_prompt = build_system_prompt(snapshot, metrics, alerts, brand=prompt_brand)
+        system_blocks = build_cached_system(snapshot, metrics, alerts, brand=prompt_brand)
+        # Give the chat agent the founder's task board as a planning surface.
+        system_blocks = system_blocks + [{"type": "text", "text": TASK_TOOL_GUIDANCE}]
 
         # Prepare messages for Anthropic
         history = []
@@ -109,18 +113,40 @@ async def chat(
             history.append({"role": m["role"], "content": m["content"]})
         history.append({"role": "user", "content": req.message})
 
-        # 6. Stream response from Claude
+        # 6. Stream response from Claude — with a tool-use loop so the founder can
+        # manage their Desk conversationally ("remind me to…", "have the media buyer…").
+        # Task tools are deterministic and low-risk (reversible, no spend), so they run
+        # without an approval gate; money-moving writes still go through write_exec.
         full_response = ""
         try:
-            async with anthropic.messages.stream(
-                model=model,
-                max_tokens=4096,
-                system=system_prompt,
-                messages=history,
-            ) as response_stream:
-                async for text in response_stream.text_stream:
-                    full_response += text
-                    yield f"data: {json.dumps({'type': 'text', 'content': text})}\n\n"
+            for _turn in range(5):  # guard against a runaway tool loop
+                async with anthropic.messages.stream(
+                    model=model,
+                    max_tokens=4096,
+                    system=system_blocks,
+                    messages=history,
+                    tools=TASK_TOOLS,
+                ) as response_stream:
+                    async for text in response_stream.text_stream:
+                        full_response += text
+                        yield f"data: {json.dumps({'type': 'text', 'content': text})}\n\n"
+                    final = await response_stream.get_final_message()
+
+                tool_uses = [b for b in final.content if b.type == "tool_use"]
+                if not tool_uses:
+                    break
+
+                # Record the assistant turn (incl. tool_use), then run each tool.
+                history.append({"role": "assistant", "content": final.content})
+                tool_results = []
+                for tu in tool_uses:
+                    result_text, action = await run_task_tool(db, brand_id, tu.name, tu.input)
+                    tool_results.append(
+                        {"type": "tool_result", "tool_use_id": tu.id, "content": result_text}
+                    )
+                    if action:
+                        yield f"data: {json.dumps({'type': 'task_action', **action})}\n\n"
+                history.append({"role": "user", "content": tool_results})
         except Exception as e:
             error_msg = f"AI response error: {str(e)}"
             yield f"data: {json.dumps({'type': 'error', 'content': error_msg})}\n\n"

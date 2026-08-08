@@ -36,7 +36,7 @@ export default function DashboardPage() {
       {/* Top metrics */}
       <div className="bg-white border-b border-slate-200 px-6 py-4">
         <div className="flex items-center justify-between mb-3">
-          <h1 className="text-lg font-bold text-slate-900">Dashboard</h1>
+          <h1 className="text-lg font-bold text-slate-900">Data room</h1>
           <select value={days} onChange={(e) => setDays(Number(e.target.value))}
             className="text-xs border border-slate-200 rounded-lg px-2 py-1 bg-slate-50">
             <option value={7}>7 days</option>

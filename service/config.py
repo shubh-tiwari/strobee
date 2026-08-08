@@ -54,8 +54,15 @@ class Settings(BaseSettings):
     report_from_email: str = "reports@strobdash.com"
 
     # Model routing
+    # NOTE: claude-sonnet-4-20250514 retired 2026-06-15 → migrated to claude-sonnet-5.
+    # On sonnet-5 adaptive thinking is ON by default when `thinking` is omitted; the
+    # chat stream only reads text deltas so behaviour is unchanged, but expect a short
+    # pre-text pause + higher token spend. Set thinking={"type":"disabled"} in the chat
+    # stream if you want strict single-shot behaviour.
     haiku_model: str = "claude-haiku-4-5-20251001"
-    sonnet_model: str = "claude-sonnet-4-20250514"
+    sonnet_model: str = "claude-sonnet-5"
+    # Reasoning tier — used by specialist agents (Attribution Analyst, CoS synthesizer).
+    opus_model: str = "claude-opus-4-8"
 
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 

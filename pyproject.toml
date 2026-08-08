@@ -28,7 +28,8 @@ dependencies = [
     "passlib[bcrypt] (>=1.7.4,<2.0.0)",
     "greenlet (>=3.3.2,<4.0.0)",
     "resend (>=2.27.0,<3.0.0)",
-    "cryptography (>=46.0.7,<47.0.0)"
+    "cryptography (>=46.0.7,<47.0.0)",
+    "mcp (>=1.2.0,<2.0.0)"
 ]
 
 

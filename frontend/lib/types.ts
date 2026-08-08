@@ -141,12 +141,24 @@ export interface Conversation {
 }
 
 export interface ChatSSEEvent {
-  type: "conversation_id" | "alerts" | "model" | "text" | "error" | "done";
+  type: "conversation_id" | "alerts" | "model" | "text" | "error" | "done" | "task_action";
   id?: string;
   content?: string;
   count?: number;
   critical?: number;
   model?: string;
+  // task_action — emitted when the chat agent creates/assigns/completes a Desk task
+  action?: string; // created | assigned | done | dismissed
+  title?: string;
+  assignee?: string | null;
+  schedule?: string | null;
+}
+
+export interface TaskAction {
+  action: string;
+  title: string;
+  assignee?: string | null;
+  schedule?: string | null;
 }
 
 // ─── Billing ────────────────────────────────────────────────────────────────
