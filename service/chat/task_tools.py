@@ -28,11 +28,9 @@ VALID_ASSIGNEES = {
     "media_buyer",
     "logistics",
     "store_cro",
-    "marketplace",
-    "qcommerce",
+    "channels",  # Marketplace (Amazon/Flipkart) + Q-commerce (Blinkit/Zepto)
     "retention",
-    "brand_strategist",
-    "market_scout",
+    "brand_strategist",  # also owns outward market research (Market Scout)
 }
 
 # Anthropic tool schemas exposed to the chat model.

@@ -13,11 +13,9 @@ const MEMBERS: Member[] = [
   { slug: "media-buyer", icon: "📈", name: "Media Buyer", createdBy: "media_buyer" },
   { slug: "logistics", icon: "🚚", name: "Logistics & RTO", createdBy: "logistics" },
   { slug: "store-cro", icon: "🛒", name: "Store & CRO", createdBy: "store_cro" },
-  { slug: "marketplace", icon: "🏬", name: "Marketplace", createdBy: "marketplace" },
-  { slug: "qcommerce", icon: "⚡", name: "Q-commerce", createdBy: "qcommerce" },
+  { slug: "channels", icon: "🏬", name: "Channels", createdBy: "channels" },
   { slug: "retention", icon: "💬", name: "Retention", createdBy: "retention" },
   { slug: "brand-strategist", icon: "🎨", name: "Brand Strategist", createdBy: "brand_strategist" },
-  { slug: "market-scout", icon: "🔭", name: "Market Scout", runnable: true },
 ];
 
 function memberStatus(m: Member, tasks: Task[]): { dot: string; label: string; strong: boolean } {

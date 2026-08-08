@@ -12,11 +12,9 @@ const EMP: Record<string, { icon: string; name: string }> = {
   media_buyer: { icon: "📈", name: "Media Buyer" },
   logistics: { icon: "🚚", name: "Logistics" },
   store_cro: { icon: "🛒", name: "Store & CRO" },
-  marketplace: { icon: "🏬", name: "Marketplace" },
-  qcommerce: { icon: "⚡", name: "Q-commerce" },
+  channels: { icon: "🏬", name: "Channels" },
   retention: { icon: "💬", name: "Retention" },
   brand_strategist: { icon: "🎨", name: "Brand" },
-  market_scout: { icon: "🔭", name: "Market Scout" },
 };
 const emp = (k: string | null) => (k && EMP[k]) || { icon: "🧭", name: k || "team" };
 

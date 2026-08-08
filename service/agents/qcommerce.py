@@ -23,7 +23,7 @@ HEADLINE: <one sentence>
 async def run(snapshot: UnifiedSnapshot, metrics: DerivedMetrics, brand: Optional[Brand] = None) -> EmployeeFinding:
     b, z = snapshot.blinkit, snapshot.zepto
     if b is None and z is None:
-        return EmployeeFinding(employee="qcommerce", connected=False, surfaced=False,
+        return EmployeeFinding(employee="channels", connected=False, surfaced=False,
                                headline="No q-commerce connected.", detail="Upload Blinkit/Zepto reports so Q-commerce can watch availability.",
                                dedup_key="qcommerce:not_connected")
 
@@ -53,6 +53,6 @@ async def run(snapshot: UnifiedSnapshot, metrics: DerivedMetrics, brand: Optiona
         else:
             headline = "Q-commerce healthy — stocked and filling."; detail = headline; model = "deterministic"
 
-    return EmployeeFinding(employee="qcommerce", connected=True, surfaced=surfaced, headline=headline, detail=detail,
+    return EmployeeFinding(employee="channels", connected=True, surfaced=surfaced, headline=headline, detail=detail,
                            dedup_key="qcommerce:health", severity=severity if surfaced else None,
                            evidence={"blinkit_fill": getattr(b, "fill_rate", None) if b else None}, model=model)

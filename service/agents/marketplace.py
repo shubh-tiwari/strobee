@@ -19,7 +19,7 @@ HEADLINE: <one sentence>
 async def run(snapshot: UnifiedSnapshot, metrics: DerivedMetrics, brand: Optional[Brand] = None) -> EmployeeFinding:
     a, f = snapshot.amazon, snapshot.flipkart
     if a is None and f is None:
-        return EmployeeFinding(employee="marketplace", connected=False, surfaced=False,
+        return EmployeeFinding(employee="channels", connected=False, surfaced=False,
                                headline="No marketplaces connected.", detail="Connect Amazon or Flipkart to let Marketplace watch listings and ACoS.",
                                dedup_key="marketplace:not_connected")
 
@@ -48,6 +48,6 @@ async def run(snapshot: UnifiedSnapshot, metrics: DerivedMetrics, brand: Optiona
         else:
             headline = "Marketplaces steady — listings stocked, ACoS in range."; detail = headline; model = "deterministic"
 
-    return EmployeeFinding(employee="marketplace", connected=True, surfaced=surfaced, headline=headline, detail=detail,
+    return EmployeeFinding(employee="channels", connected=True, surfaced=surfaced, headline=headline, detail=detail,
                            dedup_key="marketplace:health", severity=severity if surfaced else None,
                            evidence={"amazon_acos": a.blended_acos if a else None, "flipkart_oos": f.out_of_stock_listings if f else None}, model=model)

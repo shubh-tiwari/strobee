@@ -15,11 +15,9 @@ const AUTHOR: Record<string, { slug: string; name: string }> = {
   attribution_analyst: { slug: "attribution", name: "Attribution Analyst" },
   media_buyer: { slug: "media-buyer", name: "Media Buyer" },
   logistics: { slug: "logistics", name: "Logistics & RTO" },
-  market_scout: { slug: "market-scout", name: "Market Scout" },
   chief_of_staff: { slug: "chief-of-staff", name: "Chief of Staff" },
   store_cro: { slug: "store-cro", name: "Store & CRO" },
-  marketplace: { slug: "marketplace", name: "Marketplace" },
-  qcommerce: { slug: "qcommerce", name: "Q-commerce" },
+  channels: { slug: "channels", name: "Channels" },
   retention: { slug: "retention", name: "Retention" },
   brand_strategist: { slug: "brand-strategist", name: "Brand Strategist" },
 };

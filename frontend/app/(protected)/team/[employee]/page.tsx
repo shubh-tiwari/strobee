@@ -40,26 +40,15 @@ const EMPLOYEES: Record<string, Employee> = {
     blurb: "Watches courier performance, RTO rate, and COD-vs-prepaid losses.",
     mode: "report", createdBy: "logistics",
   },
-  "market-scout": {
-    icon: "🔭", name: "Market Scout", role: "The outside world",
-    blurb: "What competitors are running and which formats are trending — live web research.",
-    mode: "run", cta: "Scout the market",
-    run: async () => { const s = await getMarketScout(); return { headline: s.headline, body: s.intel, sources: s.sources }; },
-  },
   "store-cro": {
     icon: "🛒", name: "Store & CRO", role: "Shopify storefront",
     blurb: "Returns, out-of-stock vs. advertised, AOV, and revenue trend on your store.",
     mode: "report", createdBy: "store_cro",
   },
-  marketplace: {
-    icon: "🏬", name: "Marketplace", role: "Amazon + Flipkart",
-    blurb: "Listings out of stock while ads still run, ACoS, and buy-box health.",
-    mode: "report", createdBy: "marketplace",
-  },
-  qcommerce: {
-    icon: "⚡", name: "Q-commerce", role: "Blinkit + Zepto",
-    blurb: "Dark-store availability, fill rate, and ad efficiency.",
-    mode: "report", createdBy: "qcommerce",
+  channels: {
+    icon: "🏬", name: "Channels", role: "Marketplaces + Q-commerce",
+    blurb: "Your presence on platforms you don't own — Amazon, Flipkart, Blinkit, Zepto: listings out of stock while ads run, ACoS, buy-box health, dark-store fill rate, and reconciliation.",
+    mode: "report", createdBy: "channels",
   },
   retention: {
     icon: "💬", name: "Retention", role: "Repeat + LTV",
@@ -67,9 +56,10 @@ const EMPLOYEES: Record<string, Employee> = {
     mode: "report", createdBy: "retention",
   },
   "brand-strategist": {
-    icon: "🎨", name: "Brand Strategist", role: "Positioning + creative",
-    blurb: "The message across channels, the brand-vs-performance balance, and returns as an expectation gap.",
-    mode: "report", createdBy: "brand_strategist",
+    icon: "🎨", name: "Brand Strategist", role: "Positioning, creative & the market",
+    blurb: "The message across channels, the brand-vs-performance balance, returns as an expectation gap — and a live scan of what competitors are running and which formats are trending.",
+    mode: "run", createdBy: "brand_strategist", cta: "Scan the market",
+    run: async () => { const s = await getMarketScout(); return { headline: s.headline, body: s.intel, sources: s.sources }; },
   },
 };
 
