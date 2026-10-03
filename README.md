@@ -69,13 +69,3 @@ PYTHONPATH=. poetry run python scripts/seed_full.py
 # frontend (NEXT_PUBLIC_API_URL=http://localhost:8001 in frontend/.env.local)
 cd frontend && npm install && npm run dev   # http://localhost:3000
 ```
-
-The frontend must run on port 3000; the API's CORS allowlist doesn't include other ports.
-
-## Docs
-
-- [DEPLOYMENT.md](docs/DEPLOYMENT.md): production setup
-- [AGENT_ARCHITECTURE.md](docs/AGENT_ARCHITECTURE.md): how the agent employees work
-- [AGENT_METRICS.md](docs/AGENT_METRICS.md), [AGENT_EXPANSION_SURVEY.md](docs/AGENT_EXPANSION_SURVEY.md)
-- Plans: [Store](docs/STORE_AGENT_PLAN.md), [Media Buyer](docs/MEDIA_BUYER_PLAN.md),
-  [Marketplace](docs/MARKETPLACE_AGENT_PLAN.md), [Workflow automation](docs/WORKFLOW_AUTOMATION_PLAN.md)
