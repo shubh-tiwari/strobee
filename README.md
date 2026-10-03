@@ -80,9 +80,6 @@ Streaming chat grounded in the brand's live snapshot, in English or Hinglish.
 
 ![Chat](docs/screenshots/chat.png)
 
-### Market Scout (free lead magnet, no login)
-![Market Scout](docs/screenshots/scout.png)
-
 ## Stack
 
 | Layer    | Tech                                                             |
