@@ -241,7 +241,7 @@ GOOGLE_DEVELOPER_TOKEN=
 
 ## Current Status
 
-- Deployed to production (as of 2026-04-13) following DEPLOYMENT.md
+- Deployed to production (as of 2026-04-13) following docs/DEPLOYMENT.md
 - Stack: Railway (backend + Postgres), Vercel (frontend), Upstash Redis (Mumbai)
 - Treat backend.js / frontend.js / schema / env changes as prod-affecting
 

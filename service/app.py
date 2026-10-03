@@ -10,7 +10,7 @@ from service.database import engine
 async def lifespan(app: FastAPI):
     # Schema is managed by Alembic — not by Base.metadata.create_all.
     # Every deploy must run `alembic upgrade head` BEFORE the app starts.
-    # On Railway this is configured in the start command (see DEPLOYMENT.md).
+    # On Railway this is configured in the start command (see docs/DEPLOYMENT.md).
     # Locally: `poetry run alembic upgrade head`
 
     # Start background tasks

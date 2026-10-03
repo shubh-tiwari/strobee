@@ -74,8 +74,8 @@ The frontend must run on port 3000; the API's CORS allowlist doesn't include oth
 
 ## Docs
 
-- [DEPLOYMENT.md](DEPLOYMENT.md): production setup
-- [AGENT_ARCHITECTURE.md](AGENT_ARCHITECTURE.md): how the agent employees work
-- [AGENT_METRICS.md](AGENT_METRICS.md), [AGENT_EXPANSION_SURVEY.md](AGENT_EXPANSION_SURVEY.md)
-- Plans: [Store](STORE_AGENT_PLAN.md), [Media Buyer](MEDIA_BUYER_PLAN.md),
-  [Marketplace](MARKETPLACE_AGENT_PLAN.md), [Workflow automation](WORKFLOW_AUTOMATION_PLAN.md)
+- [DEPLOYMENT.md](docs/DEPLOYMENT.md): production setup
+- [AGENT_ARCHITECTURE.md](docs/AGENT_ARCHITECTURE.md): how the agent employees work
+- [AGENT_METRICS.md](docs/AGENT_METRICS.md), [AGENT_EXPANSION_SURVEY.md](docs/AGENT_EXPANSION_SURVEY.md)
+- Plans: [Store](docs/STORE_AGENT_PLAN.md), [Media Buyer](docs/MEDIA_BUYER_PLAN.md),
+  [Marketplace](docs/MARKETPLACE_AGENT_PLAN.md), [Workflow automation](docs/WORKFLOW_AUTOMATION_PLAN.md)
