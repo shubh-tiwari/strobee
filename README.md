@@ -1,11 +1,9 @@
 # Strobee — your AI growth team
 
-**Strobedash** is the platform; **Strobee** is its first product: an AI growth team
+**Strobee** is an AI growth team
 for Indian D2C founders. Specialist agent "employees" read Shopify, Meta, Google,
 Shiprocket, Amazon/Flipkart and Blinkit/Zepto together. They brief you every
 morning, flag what's broken across channels, and move money only with your OK.
-
-> "Your Meta says 2.6×. Your team says the true ROAS after RTO is 1.4×."
 
 ## How the AI growth team works
 
